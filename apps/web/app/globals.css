@@ -288,7 +288,7 @@ p { margin: 0; }
 .play-match-when { display: grid; gap: 2px; }
 .play-match-time { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
 .play-match-footer { display: flex; justify-content: flex-end; }
-.play-past-card { background: transparent; box-shadow: none; }
+.play-past-card { background: transparent; box-shadow: none; padding: 10px; }
 .play-past-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .play-past-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .play-past-meta { display: grid; gap: 2px; }

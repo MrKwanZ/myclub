@@ -90,16 +90,15 @@ describe("incoming event notice", () => {
 });
 
 describe("monthly balances", () => {
-  it("calculates net balance (income minus expense) per month in chronological order", () => {
+  it("carries each month's balance into the next month", () => {
     const result = monthlyBalances([
-      { date: "2026-11-10", type: "income", amount: "500.00" },
-      { date: "2026-11-12", type: "expense", amount: "120.00" },
-      { date: "2026-10-05", type: "income", amount: "200.00" },
-      { date: "2026-10-20", type: "expense", amount: "250.00" },
+      { date: "2026-01-10", type: "income", amount: "2000.00" },
+      { date: "2026-02-05", type: "income", amount: "1000.00" },
+      { date: "2026-02-20", type: "expense", amount: "500.00" },
     ]);
     assert.deepEqual(result, [
-      { month: "2026-10", label: "Oct 2026", balance: -50 },
-      { month: "2026-11", label: "Nov 2026", balance: 380 },
+      { month: "2026-01", label: "Jan 2026", balance: 2000 },
+      { month: "2026-02", label: "Feb 2026", balance: 2500 },
     ]);
   });
 

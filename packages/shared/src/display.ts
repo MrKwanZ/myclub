@@ -63,11 +63,11 @@ export interface MonthlyBalancePoint {
   balance: number;
 }
 
-/** Aggregates transactions into chronological monthly net balances (income minus expense). */
+/** Monthly bars: each month carries the previous balance and adds income minus expense. */
 export function monthlyBalances(
   transactions: { date: string; type: "income" | "expense"; amount: string }[],
 ): MonthlyBalancePoint[] {
-  const byMonth = new Map<string, number>();
+  const netByMonth = new Map<string, number>();
   for (const tx of transactions) {
     if (!/^\d{4}-\d{2}/.test(tx.date)) continue;
     const month = tx.date.slice(0, 7);
@@ -75,17 +75,19 @@ export function monthlyBalances(
     if (!Number.isFinite(amount)) continue;
     const cents = Math.round(amount * 100);
     const delta = tx.type === "income" ? cents : -cents;
-    byMonth.set(month, (byMonth.get(month) ?? 0) + delta);
+    netByMonth.set(month, (netByMonth.get(month) ?? 0) + delta);
   }
-  return Array.from(byMonth.entries())
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([month, cents]) => {
+  let carriedCents = 0;
+  return Array.from(netByMonth.keys())
+    .sort((a, b) => a.localeCompare(b))
+    .map((month) => {
+      carriedCents += netByMonth.get(month) ?? 0;
       const [year, monthNum] = month.split("-").map(Number);
       const label = new Date(year, monthNum - 1, 1).toLocaleDateString("en-US", {
         month: "short",
         year: "numeric",
       });
-      return { month, label, balance: cents / 100 };
+      return { month, label, balance: carriedCents / 100 };
     });
 }
 
