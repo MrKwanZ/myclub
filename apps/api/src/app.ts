@@ -1307,6 +1307,62 @@ app.get("/clubs/:clubId/me/attendance", async (c) => {
   });
 });
 
+app.get("/clubs/:clubId/me/summary", async (c) => {
+  const user = await authenticate(c);
+  const clubId = c.req.param("clubId");
+  const membership = await requireClub(user.id, clubId);
+  if (membership.role !== "player") throw new HttpError(403, "Only a player can do that.");
+  const [club, player, totalEvents, lostScoresAgg] = await Promise.all([
+    prisma.club.findUnique({
+      where: { id: clubId },
+      select: { attendanceAlertEnabled: true, attendanceAlertPercent: true },
+    }),
+    prisma.player.findFirst({ where: { clubId, userId: user.id } }),
+    prisma.event.count({ where: { clubId } }),
+    prisma.event.aggregate({
+      where: { clubId, type: "match", scoreAgainst: { not: null } },
+      _sum: { scoreAgainst: true },
+    }),
+  ]);
+  if (!player) {
+    return c.json({
+      playerLinked: false,
+      attendanceRate: 0,
+      totalEvents,
+      attendanceAlertEnabled: club?.attendanceAlertEnabled ?? false,
+      attendanceAlertPercent: club?.attendanceAlertPercent ?? null,
+      goals: 0,
+      assists: 0,
+      saves: 0,
+      savePercentage: 0,
+      isGoalkeeper: false,
+    });
+  }
+  const yesMaybeCount = await prisma.attendance.count({
+    where: {
+      clubId,
+      playerId: player.id,
+      status: { in: ["present", "maybe"] },
+    },
+  });
+  const attendanceRate = attendancePercentage(yesMaybeCount, totalEvents);
+  const lostScore = lostScoresAgg._sum.scoreAgainst ?? 0;
+  const saveDenom = player.saves + lostScore;
+  const savePercentage = saveDenom === 0 ? 0 : Math.round((player.saves / saveDenom) * 1000) / 10;
+  return c.json({
+    playerLinked: true,
+    attendanceRate,
+    totalEvents,
+    attendanceAlertEnabled: club?.attendanceAlertEnabled ?? false,
+    attendanceAlertPercent: club?.attendanceAlertPercent ?? null,
+    goals: player.goals,
+    assists: player.assists,
+    saves: player.saves,
+    savePercentage,
+    isGoalkeeper: canonicalPosition(player.position) === "Goalkeeper",
+  });
+});
+
 app.get("/clubs/:clubId/transactions", async (c) => {
   const user = await authenticate(c);
   const clubId = c.req.param("clubId");

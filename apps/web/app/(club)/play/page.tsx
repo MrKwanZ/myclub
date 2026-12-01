@@ -3,25 +3,17 @@
 import { NotificationCentre } from "@/components/NotificationCentre";
 import { PlayerEvent, playerReplyLabel, type PlayerReply } from "@/components/PlayerEvent";
 import { api } from "@/lib/api";
-import { usePagedRows } from "@/lib/usePagedRows";
 import { notifyDanger, notifyMaybeReminder, notifyReplied } from "@/lib/notify";
 import { useSession } from "@/lib/session";
 import {
   addDays,
   dashboardGreeting,
-  eventHasStarted,
-  eventSummary,
-  eventTypeLabel,
-  formatEventWhen,
-  formatRepliedAt,
   localISODate,
-  playerHistoryLabel,
   scoreResultClass,
   type ClubEvent,
-  type MyAttendanceRecord,
+  type PlayerSummary,
 } from "@myclub/shared";
-import { Card, Chip, Spinner, Table, Tabs } from "@heroui/react";
-import { useSearchParams } from "next/navigation";
+import { Card, Separator } from "@heroui/react";
 import { Suspense, useEffect, useRef, useState } from "react";
 
 export default function PlayerDashboardPage() {
@@ -34,21 +26,18 @@ export default function PlayerDashboardPage() {
 
 function PlayerDashboard() {
   const session = useSession();
-  const search = useSearchParams();
-  const requested = search.get("tab");
-  const [tab, setTab] = useState(requested === "attendance" || requested === "matches" ? requested : "upcoming");
   const [events, setEvents] = useState<ClubEvent[]>([]);
   const [matches, setMatches] = useState<ClubEvent[]>([]);
-  const [records, setRecords] = useState<MyAttendanceRecord[]>([]);
+  const [summary, setSummary] = useState<PlayerSummary | null>(null);
   const [playerLinked, setPlayerLinked] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const reminded = useRef(new Set<string>());
 
-  useEffect(() => {
-    if (requested === "attendance" || requested === "matches" || requested === "upcoming") setTab(requested);
-  }, [requested]);
+  const clubName =
+    session.user?.memberships.find((membership) => membership.clubId === session.clubId)?.club.name ??
+    "Our Team";
 
   useEffect(() => {
     if (session.status !== "in" || !session.token || !session.clubId || session.role !== "player") return;
@@ -58,14 +47,14 @@ function PlayerDashboard() {
     Promise.all([
       api.events(token, clubId, { upcoming: "1" }),
       api.events(token, clubId, { finished: "1" }),
-      api.myAttendance(token, clubId),
+      api.mySummary(token, clubId),
     ])
-      .then(([upcoming, finished, attendance]) => {
+      .then(([upcoming, finished, nextSummary]) => {
         if (cancelled) return;
         setEvents(upcoming.events);
         setPlayerLinked(upcoming.playerLinked !== false);
         setMatches(finished.events);
-        setRecords(attendance.records);
+        setSummary(nextSummary);
         setLoaded(true);
       })
       .catch((err: unknown) => {
@@ -114,6 +103,13 @@ function PlayerDashboard() {
     }
   }
 
+  const recentMatches = matches.slice(0, 5);
+  const belowAttendanceRequirement =
+    summary != null &&
+    summary.totalEvents > 0 &&
+    summary.attendanceAlertPercent != null &&
+    summary.attendanceRate < summary.attendanceAlertPercent;
+
   return (
     <div className="dash">
       <div className="page-heading">
@@ -123,161 +119,106 @@ function PlayerDashboard() {
         <NotificationCentre />
       </div>
       {error ? <p className="banner">{error}</p> : null}
-      <Tabs selectedKey={tab} onSelectionChange={(key) => setTab(String(key))}>
-        <Tabs.ListContainer>
-          <Tabs.List aria-label="Player dashboard">
-            <Tabs.Tab id="upcoming">
-              Upcoming Event
-              <Tabs.Indicator />
-            </Tabs.Tab>
-            <Tabs.Tab id="matches">
-              Past Matches
-              <Tabs.Indicator />
-            </Tabs.Tab>
-            <Tabs.Tab id="attendance">
-              My Attendance
-              <Tabs.Indicator />
-            </Tabs.Tab>
-          </Tabs.List>
-        </Tabs.ListContainer>
-        <Tabs.Panel id="upcoming">
-          {!loaded ? <p className="muted">Loading…</p> : null}
-          {loaded && playerLinked && events.length === 0 ? <p className="muted">Nothing scheduled.</p> : null}
+
+      <section className="dash-section" aria-labelledby="play-fixtures-heading">
+        <h2 id="play-fixtures-heading">Fixtures</h2>
+        <div className="play-fixtures-split">
           <div className="event-list">
+            {!loaded ? <p className="muted">Loading…</p> : null}
+            {loaded && playerLinked && events.length === 0 ? (
+              <p className="muted">Nothing scheduled.</p>
+            ) : null}
             {playerLinked
               ? events.map((event) => (
                   <PlayerEvent
                     key={event.id}
                     event={event}
+                    clubName={clubName}
                     pending={pendingId === event.id}
+                    showLineup
+                    lockWithin12Hours
                     onReply={(status) => reply(event.id, status)}
                   />
                 ))
               : null}
           </div>
-        </Tabs.Panel>
-        <Tabs.Panel id="matches">
-          {!loaded ? <p className="muted">Loading…</p> : null}
-          {loaded && matches.length === 0 ? <p className="muted">No results yet.</p> : null}
-          <div className="event-list">
-            {matches.map((event) => (
-              <PastMatch key={event.id} event={event} />
-            ))}
-          </div>
-        </Tabs.Panel>
-        <Tabs.Panel id="attendance">
-          <AttendanceTable records={records} loaded={loaded} />
-        </Tabs.Panel>
-      </Tabs>
+
+          <Card className="play-past-card" variant="transparent">
+            <Card.Header>
+              <Card.Title>Past Results</Card.Title>
+            </Card.Header>
+            <Card.Content>
+              {!loaded ? <p className="muted">Loading…</p> : null}
+              {loaded && recentMatches.length === 0 ? (
+                <p className="muted">No results yet.</p>
+              ) : null}
+              <ul className="play-past-list">
+                {recentMatches.map((event) => (
+                  <li key={event.id} className="play-past-item">
+                    <div className="play-past-meta">
+                      <strong>{event.opponent || event.name || "Match"}</strong>
+                      <span className="muted">
+                        {event.date}
+                        {event.location ? ` · ${event.location}` : ""}
+                      </span>
+                    </div>
+                    <span className={scoreResultClass(event.result)}>
+                      {event.scoreFor}–{event.scoreAgainst}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card.Content>
+          </Card>
+        </div>
+      </section>
+
+      <section className="dash-section" id="my-club-data" aria-labelledby="play-data-heading">
+        <h2 id="play-data-heading">My Club Data</h2>
+        <div className="play-data-grid">
+          <Card>
+            <Card.Header>
+              <Card.Title>Attendance</Card.Title>
+            </Card.Header>
+            <Card.Content>
+              <p
+                className={`dash-figure${belowAttendanceRequirement ? " score-loss" : ""}`}
+                data-testid="player-attendance-rate"
+              >
+                {summary ? `${summary.attendanceRate}%` : "–"}
+              </p>
+            </Card.Content>
+          </Card>
+
+          <Card>
+            <Card.Header>
+              <Card.Title>Performance</Card.Title>
+            </Card.Header>
+            <Card.Content>
+              <div className="play-perf-row">
+                <div className="play-perf-stat" data-testid="player-goals">
+                  <span className="muted">Goals</span>
+                  <strong className="dash-figure">{summary ? summary.goals : "–"}</strong>
+                </div>
+                <Separator orientation="vertical" />
+                <div className="play-perf-stat" data-testid="player-assists">
+                  <span className="muted">Assists</span>
+                  <strong className="dash-figure">{summary ? summary.assists : "–"}</strong>
+                </div>
+                {summary?.isGoalkeeper ? (
+                  <>
+                    <Separator orientation="vertical" />
+                    <div className="play-perf-stat" data-testid="player-save-percentage">
+                      <span className="muted">Save %</span>
+                      <strong className="dash-figure">{summary.savePercentage}%</strong>
+                    </div>
+                  </>
+                ) : null}
+              </div>
+            </Card.Content>
+          </Card>
+        </div>
+      </section>
     </div>
   );
-}
-
-function PastMatch({ event }: { event: ClubEvent }) {
-  return (
-    <Card className="event-card">
-      <Card.Header>
-        <div className="event-card-title">
-          <Card.Title>{event.name || event.opponent || "Match"}</Card.Title>
-          <Card.Description>
-            {event.startTime}
-            {event.location ? ` · ${event.location}` : ""}
-          </Card.Description>
-        </div>
-        <Chip className={eventChipClass(event.type)} color={eventChipColor(event.type)} size="sm" variant="soft">
-          {eventTypeLabel(event.type)}
-        </Chip>
-      </Card.Header>
-      <Card.Content>
-        {event.opponent ? <p>{event.opponent}</p> : null}
-        <p className={scoreResultClass(event.result)}>
-          {event.scoreFor}–{event.scoreAgainst}
-        </p>
-      </Card.Content>
-    </Card>
-  );
-}
-
-function AttendanceTable({ records, loaded }: { records: MyAttendanceRecord[]; loaded: boolean }) {
-  const page = usePagedRows(records, 5, 7);
-
-  return (
-    <Table>
-      <Table.ScrollContainer>
-        <Table.Content aria-label="My attendance">
-          <Table.Header>
-            <Table.Column isRowHeader>Session</Table.Column>
-            <Table.Column>Type</Table.Column>
-            <Table.Column>Status</Table.Column>
-            <Table.Column>Replied Date</Table.Column>
-          </Table.Header>
-          <Table.Body>
-            {!loaded || (page.loading && page.rows.length === 0) ? (
-              <Table.Row>
-                <Table.Cell>Loading…</Table.Cell>
-                <Table.Cell />
-                <Table.Cell />
-                <Table.Cell />
-              </Table.Row>
-            ) : null}
-            {loaded && !page.loading && records.length === 0 ? (
-              <Table.Row>
-                <Table.Cell>No past sessions yet.</Table.Cell>
-                <Table.Cell />
-                <Table.Cell />
-                <Table.Cell />
-              </Table.Row>
-            ) : null}
-            {page.rows.map((record) => (
-              <Table.Row key={record.eventId}>
-                <Table.Cell>
-                  <strong>{formatEventWhen(record.date, record.startTime)}</strong>
-                  <p className="muted">
-                    {eventSummary(record)} · {record.location}
-                  </p>
-                </Table.Cell>
-                <Table.Cell>
-                  <Chip className={eventChipClass(record.type)} color={eventChipColor(record.type)} size="sm" variant="soft">
-                    {eventTypeLabel(record.type)}
-                  </Chip>
-                </Table.Cell>
-                <Table.Cell>
-                  <AttendanceStatus record={record} />
-                </Table.Cell>
-                <Table.Cell>{formatRepliedAt(record.repliedAt)}</Table.Cell>
-              </Table.Row>
-            ))}
-            {page.hasMore ? (
-              <Table.LoadMore isLoading={page.loading} onLoadMore={page.loadMore}>
-                <Table.LoadMoreContent>
-                  <Spinner size="sm" />
-                </Table.LoadMoreContent>
-              </Table.LoadMore>
-            ) : null}
-          </Table.Body>
-        </Table.Content>
-      </Table.ScrollContainer>
-    </Table>
-  );
-}
-
-function AttendanceStatus({ record }: { record: MyAttendanceRecord }) {
-  return <>{playerHistoryLabel(record.status, eventHasStarted(record.date, record.startTime))}</>;
-}
-
-function eventChipColor(type: string) {
-  switch (type) {
-    case "match":
-      return "accent" as const;
-    case "friendly":
-      return "success" as const;
-    case "training":
-      return "warning" as const;
-    default:
-      return "default" as const;
-  }
-}
-
-function eventChipClass(type: string) {
-  return type === "leisure" ? "chip-leisure" : undefined;
 }

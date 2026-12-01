@@ -16,6 +16,7 @@ import type {
   NotificationWrite,
   Player,
   PlayerDetail,
+  PlayerSummary,
   PlayerWrite,
   StatusNotice,
   Transaction,
@@ -211,6 +212,9 @@ export const api = {
   },
   myAttendance(token: string, clubId: string) {
     return request<{ records: MyAttendanceRecord[] }>(`/clubs/${clubId}/me/attendance`, { token });
+  },
+  mySummary(token: string, clubId: string) {
+    return request<PlayerSummary>(`/clubs/${clubId}/me/summary`, { token });
   },
   reportStatus(
     token: string,

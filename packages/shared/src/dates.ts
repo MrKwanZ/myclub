@@ -107,6 +107,19 @@ export function eventHasStarted(date: string, startTime: string, now = new Date(
   return now.getTime() >= start.getTime();
 }
 
+/** True when the event starts within `hours` hours from `now` (or has already started). */
+export function isWithinHoursOfStart(
+  date: string,
+  startTime: string,
+  hours = 12,
+  now = new Date(),
+) {
+  const [year, month, day] = date.split("-").map(Number);
+  const [hour, minute] = startTime.split(":").map(Number);
+  const start = new Date(year, month - 1, day, hour || 0, minute || 0, 0, 0);
+  return start.getTime() - now.getTime() <= hours * 60 * 60 * 1000;
+}
+
 /**
  * Player history label. A missing reply is Absent. Maybe stays Maybe until the
  * event starts, then it counts as Absent.

@@ -1,7 +1,15 @@
 "use client";
 
 import { ShowLineupButton } from "@/components/LineupPreviewModal";
-import { eventHasStarted, eventSummary, eventTypeLabel, formatEventCardDate, type ClubEvent } from "@myclub/shared";
+import {
+  eventHasStarted,
+  eventSummary,
+  eventTypeLabel,
+  formatEventCardDate,
+  formatLongDate,
+  isWithinHoursOfStart,
+  type ClubEvent,
+} from "@myclub/shared";
 import { Button, Card, Chip, Dropdown, Label } from "@heroui/react";
 
 export const playerReplies = [
@@ -19,19 +27,91 @@ export function playerReplyLabel(status: string) {
 
 export function PlayerEvent({
   event,
+  clubName = "Our Team",
   pending,
   showLineup = false,
+  lockWithin12Hours = false,
   onReply,
 }: {
   event: ClubEvent;
+  clubName?: string;
   pending: boolean;
   showLineup?: boolean;
+  lockWithin12Hours?: boolean;
   onReply: (status: PlayerReply) => void;
 }) {
   const status = event.myAttendance?.status ?? "unanswered";
   const unanswered = status === "unanswered";
   const pendingReply = unanswered && !eventHasStarted(event.date, event.startTime);
   const selected = playerReplyLabel(status) ?? "RSVP";
+  const isMatchOrFriendly = event.type === "match" || event.type === "friendly";
+  const lockedByTime = lockWithin12Hours && isMatchOrFriendly && isWithinHoursOfStart(event.date, event.startTime, 12);
+
+  const rsvpDropdown = (
+    <Dropdown>
+      <Button aria-label={selected} variant="secondary" isDisabled={pending || lockedByTime}>
+        {pending ? "Saving…" : selected}
+      </Button>
+      <Dropdown.Popover>
+        <Dropdown.Menu
+          aria-label="Reply"
+          selectedKeys={new Set([unanswered ? "unanswered" : status])}
+          selectionMode="single"
+          onSelectionChange={(keys) => {
+            if (keys === "all") return;
+            const next = [...keys][0];
+            if (next === "present" || next === "maybe" || next === "absent") onReply(next);
+          }}
+        >
+          {playerReplies.map((reply) => (
+            <Dropdown.Item key={reply.id} id={reply.id} textValue={reply.label}>
+              <Dropdown.ItemIndicator />
+              <Label>{reply.label}</Label>
+            </Dropdown.Item>
+          ))}
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
+  );
+
+  if (isMatchOrFriendly && lockWithin12Hours) {
+    return (
+      <Card className="event-card">
+        <Card.Header>
+          <div className="play-match-top">
+            <div className="play-match-head">
+              <div className="play-match-title-row">
+                <Card.Title>
+                  <strong>{event.name || formatEventCardDate(event.date)}</strong>
+                </Card.Title>
+                <Chip className={eventChipClass(event.type)} color={eventChipColor(event.type)} size="sm" variant="soft">
+                  {eventTypeLabel(event.type)}
+                </Chip>
+              </div>
+              {event.location ? <Card.Description>{event.location}</Card.Description> : null}
+            </div>
+            <div className="play-match-rsvp">{rsvpDropdown}</div>
+          </div>
+        </Card.Header>
+        <Card.Content>
+          <div className="play-match-versus">
+            <span className="play-match-team">{clubName}</span>
+            <div className="play-match-when">
+              <span className="muted">{formatLongDate(event.date)}</span>
+              <span className="play-match-time">{event.startTime}</span>
+            </div>
+            <span className="play-match-team">{event.opponent || "Opponent"}</span>
+          </div>
+          {event.notes ? <p className="muted">{event.notes}</p> : null}
+          {showLineup ? (
+            <div className="play-match-footer">
+              <ShowLineupButton event={event} />
+            </div>
+          ) : null}
+        </Card.Content>
+      </Card>
+    );
+  }
 
   return (
     <Card className="event-card">
@@ -58,30 +138,7 @@ export function PlayerEvent({
         <div className="event-card-row">
           <div className="row">
             {unanswered && !pendingReply ? <span>Absent</span> : null}
-            <Dropdown>
-              <Button aria-label={selected} variant="secondary" isDisabled={pending}>
-                {pending ? "Saving…" : selected}
-              </Button>
-              <Dropdown.Popover>
-                <Dropdown.Menu
-                  aria-label="Reply"
-                  selectedKeys={new Set([unanswered ? "unanswered" : status])}
-                  selectionMode="single"
-                  onSelectionChange={(keys) => {
-                    if (keys === "all") return;
-                    const next = [...keys][0];
-                    if (next === "present" || next === "maybe" || next === "absent") onReply(next);
-                  }}
-                >
-                  {playerReplies.map((reply) => (
-                    <Dropdown.Item key={reply.id} id={reply.id} textValue={reply.label}>
-                      <Dropdown.ItemIndicator />
-                      <Label>{reply.label}</Label>
-                    </Dropdown.Item>
-                  ))}
-                </Dropdown.Menu>
-              </Dropdown.Popover>
-            </Dropdown>
+            {rsvpDropdown}
           </div>
           {showLineup ? <ShowLineupButton event={event} /> : null}
         </div>

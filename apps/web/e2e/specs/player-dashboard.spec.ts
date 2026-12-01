@@ -1,21 +1,34 @@
 import { test, expect } from "../fixtures/test";
+import { localISODate } from "@myclub/shared";
 import { offsetDaysISO, uniqueEmail } from "../fixtures/api";
 import { CLUB_KEY, TOKEN_KEY } from "../../lib/storage";
-import { formatEventWhen } from "@myclub/shared";
 
 test.describe("Player dedicated dashboard", () => {
-  test("home dashboard tabs show upcoming RSVP, past matches, and paged attendance", async ({ page, api }) => {
+  test("displays Fixtures (incoming match/training + 5 past results) and My Club Data without tabs", async ({
+    page,
+    api,
+  }) => {
     const mgr = await api.bootstrapManagerClub("pdash");
+    // Set club attendance requirement to 80% so the player's lower attendance rate turns red
+    await api.updateClub(mgr.token, mgr.clubId, {
+      attendanceAlertEnabled: true,
+      attendanceAlertPercent: 80,
+    });
+
     const { player } = await api.createPlayer(mgr.token, mgr.clubId, {
       name: "Riley Dash",
-      position: "Forward",
-      shirtNumber: 11,
+      position: "Goalkeeper",
+      shirtNumber: 1,
       status: "active",
+      goals: 2,
+      assists: 4,
+      saves: 15,
     });
     const email = uniqueEmail("riley");
     const password = "Password123!";
     await api.createPlayerAccount(mgr.token, mgr.clubId, player.id, { email, password });
 
+    // Non-match event (training) -> keeps current card format
     await api.createEvent(mgr.token, mgr.clubId, {
       type: "training",
       name: "Next Training",
@@ -23,48 +36,50 @@ test.describe("Player dedicated dashboard", () => {
       startTime: "19:00",
       location: "Pitch A",
     });
+
+    // Incoming match > 12h away -> RSVP enabled
     await api.createEvent(mgr.token, mgr.clubId, {
       type: "match",
-      name: "Cup Final",
-      date: offsetDaysISO(-5),
+      name: "Sunday Derby",
+      date: offsetDaysISO(3),
       startTime: "15:00",
-      location: "Stadium",
-      opponent: "Harbor United",
-      scoreFor: 2,
-      scoreAgainst: 1,
-    });
-    await api.createEvent(mgr.token, mgr.clubId, {
-      type: "match",
-      name: "Level Fixture",
-      date: offsetDaysISO(-20),
-      startTime: "15:00",
-      location: "Away",
-      opponent: "Old Town",
-      scoreFor: 1,
-      scoreAgainst: 1,
-    });
-    await api.createEvent(mgr.token, mgr.clubId, {
-      type: "match",
-      name: "Defeat Fixture",
-      date: offsetDaysISO(-21),
-      startTime: "15:00",
-      location: "Away",
-      opponent: "Rivals FC",
-      scoreFor: 0,
-      scoreAgainst: 2,
+      location: "Main Arena",
+      opponent: "Metro FC",
     });
 
-    for (let i = 1; i <= 8; i += 1) {
-      const { event } = await api.createEvent(mgr.token, mgr.clubId, {
-        type: "training",
-        name: `History ${i}`,
-        date: offsetDaysISO(-i),
-        startTime: `${10 + i}:00`,
-        location: "Pitch",
+    // Incoming friendly within 12h -> RSVP disabled
+    const now = new Date();
+    const soon = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+    const soonTime = `${String(soon.getHours()).padStart(2, "0")}:${String(soon.getMinutes()).padStart(2, "0")}`;
+    await api.createEvent(mgr.token, mgr.clubId, {
+      type: "friendly",
+      name: "Locked Friendly",
+      date: localISODate(soon),
+      startTime: soonTime,
+      location: "Side Pitch",
+      opponent: "Quick XI",
+    });
+
+    // 6 past matches -> only the 5 most recent should show
+    const pastOpponents = [
+      { name: "Cup Final", opponent: "Harbor United", days: -5, for: 2, against: 1 },
+      { name: "Level Fixture", opponent: "Old Town", days: -10, for: 1, against: 1 },
+      { name: "Defeat Fixture", opponent: "Rivals FC", days: -15, for: 0, against: 2 },
+      { name: "Match 4", opponent: "North Stars", days: -20, for: 3, against: 0 },
+      { name: "Match 5", opponent: "East End", days: -25, for: 2, against: 2 },
+      { name: "Oldest Match", opponent: "Hidden Old FC", days: -30, for: 1, against: 0 },
+    ];
+    for (const m of pastOpponents) {
+      await api.createEvent(mgr.token, mgr.clubId, {
+        type: "match",
+        name: m.name,
+        date: offsetDaysISO(m.days),
+        startTime: "15:00",
+        location: "Stadium",
+        opponent: m.opponent,
+        scoreFor: m.for,
+        scoreAgainst: m.against,
       });
-      if (i === 1) {
-        await api.setAttendance(mgr.token, mgr.clubId, event.id, { playerId: player.id, status: "present" });
-      }
     }
 
     const login = await api.login({ email, password });
@@ -78,35 +93,43 @@ test.describe("Player dedicated dashboard", () => {
 
     await page.goto("/play");
     await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening), Riley Dash/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Dashboard" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "My attendance" })).toHaveCount(0);
-    await expect(page.getByRole("tab", { name: "Upcoming Event" })).toHaveAttribute("aria-selected", "true");
 
-    const upcoming = page.locator(".event-card").filter({ hasText: "Next Training" });
-    await expect(upcoming.getByText("Pending Reply")).toHaveCount(0);
-    await upcoming.getByRole("button", { name: "RSVP" }).click();
-    await expect(page.getByRole("menuitemradio", { name: "RSVP" })).toBeVisible();
+    // Tabs replaced by 2 h2 sections in order
+    await expect(page.getByRole("tab")).toHaveCount(0);
+    const headings = await page.locator("section.dash-section h2").allTextContents();
+    expect(headings).toEqual(["Fixtures", "My Club Data"]);
+
+    // Training card keeps current format and RSVP works
+    const training = page.locator(".event-card").filter({ hasText: "Next Training" });
+    await expect(training.getByText("Pending Reply")).toHaveCount(0);
+    await training.getByRole("button", { name: "RSVP" }).click();
     await expect(page.getByRole("menuitemradio", { name: "Yes" })).toBeVisible();
     await page.keyboard.press("Escape");
 
-    await page.getByRole("tab", { name: "Past Matches" }).click();
-    const win = page.locator(".event-card").filter({ hasText: "Harbor United" });
-    await expect(win.locator(".score-win")).toHaveText("2–1");
-    const draw = page.locator(".event-card").filter({ hasText: "Old Town" });
-    await expect(draw.locator(".score-win, .score-loss")).toHaveCount(0);
-    await expect(draw.getByText("1–1")).toBeVisible();
-    const loss = page.locator(".event-card").filter({ hasText: "Rivals FC" });
-    await expect(loss.locator(".score-loss")).toHaveText("0–2");
-    await expect(page.getByText(/\bwin\b|\bloss\b|\bdraw\b/i)).toHaveCount(0);
+    // Match card shows centered name + venue, team vs opponent, and enabled RSVP
+    const matchCard = page.locator(".event-card").filter({ hasText: "Sunday Derby" });
+    await expect(matchCard.getByText("Main Arena")).toBeVisible();
+    await expect(matchCard.getByText("Metro FC")).toBeVisible();
+    await expect(matchCard.getByRole("button", { name: "RSVP" })).toBeEnabled();
 
-    await page.getByRole("tab", { name: "My Attendance" }).click();
-    const newest = formatEventWhen(offsetDaysISO(-1), "11:00");
-    const oldest = formatEventWhen(offsetDaysISO(-8), "18:00");
-    await expect(page.getByRole("row").filter({ hasText: newest })).toBeVisible();
-    await expect(page.getByRole("row").filter({ hasText: "Present" })).toBeVisible();
-    await expect(page.getByRole("row").filter({ hasText: oldest })).toHaveCount(0);
+    // Friendly within 12 hours has disabled RSVP button
+    const lockedCard = page.locator(".event-card").filter({ hasText: "Locked Friendly" });
+    await expect(lockedCard.getByRole("button", { name: "RSVP" })).toBeDisabled();
 
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await expect(page.getByRole("row").filter({ hasText: oldest })).toBeVisible();
+    // Past Results transparent card shows 5 most recent results with colored scores
+    const pastCard = page.locator(".play-past-card");
+    await expect(pastCard.getByRole("heading", { name: "Past Results" })).toBeVisible();
+    await expect(pastCard.locator(".play-past-item")).toHaveCount(5);
+    await expect(pastCard.getByText("Hidden Old FC")).toHaveCount(0);
+    await expect(pastCard.locator(".play-past-item").filter({ hasText: "Harbor United" }).locator(".score-win")).toHaveText("2–1");
+    await expect(pastCard.locator(".play-past-item").filter({ hasText: "Old Town" }).locator(".score-win, .score-loss")).toHaveCount(0);
+    await expect(pastCard.locator(".play-past-item").filter({ hasText: "Rivals FC" }).locator(".score-loss")).toHaveText("0–2");
+
+    // My Club Data: Attendance (red because < 80%) and Performance (Goals, Assists, Save % for GK)
+    const attendance = page.getByTestId("player-attendance-rate");
+    await expect(attendance).toHaveClass(/score-loss/);
+    await expect(page.getByTestId("player-goals")).toContainText("2");
+    await expect(page.getByTestId("player-assists")).toContainText("4");
+    await expect(page.getByTestId("player-save-percentage")).toBeVisible();
   });
 });

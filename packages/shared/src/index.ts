@@ -666,6 +666,19 @@ export interface MyAttendanceRecord {
   repliedAt: string | null;
 }
 
+export interface PlayerSummary {
+  playerLinked: boolean;
+  attendanceRate: number;
+  totalEvents: number;
+  attendanceAlertEnabled: boolean;
+  attendanceAlertPercent: number | null;
+  goals: number;
+  assists: number;
+  saves: number;
+  savePercentage: number;
+  isGoalkeeper: boolean;
+}
+
 export interface Transaction {
   id: string;
   type: "income" | "expense";

@@ -12,10 +12,15 @@ test.describe("Player Flows (/play, /play/calendar, /play/attendance)", () => {
 
       await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening), Sam Striker/ })).toBeVisible();
       await expect(page.getByText("Pending Reply")).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "RSVP" }).first()).toBeVisible();
+      const replyBtn = page
+        .locator(".event-card")
+        .filter({ hasText: "Evening Tactical Session" })
+        .getByRole("button")
+        .first();
+      await expect(replyBtn).toBeVisible();
 
       // Reply Yes -> present. Unanswered events start on RSVP.
-      await page.getByRole("button", { name: "RSVP" }).first().click();
+      await replyBtn.click();
       await page.getByRole("menuitemradio", { name: "Yes" }).click();
       await expect(page.getByRole("button", { name: "Yes" }).first()).toBeVisible();
 
@@ -24,10 +29,9 @@ test.describe("Player Flows (/play, /play/calendar, /play/attendance)", () => {
       await expect(page.getByRole("button", { name: /Add Event/i })).toHaveCount(0);
       await expect(page.getByTestId(`calendar-cell-${offsetDaysISO(0)}`)).toBeVisible();
 
-      // /play/attendance shows past attendance history
+      // /play/attendance redirects to /play?tab=attendance
       await page.goto("/play/attendance");
       await expect(page).toHaveURL(/\/play\?tab=attendance/);
-      await expect(page.getByRole("tab", { name: "My Attendance" })).toHaveAttribute("aria-selected", "true");
       await expect(page.getByText(/City Rovers/)).toBeVisible();
     });
   });

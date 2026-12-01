@@ -33,9 +33,13 @@ html, body { margin: 0; padding: 0; min-height: 100%; }
 body {
   background: var(--canvas-soft);
   color: var(--ink);
-  font-family: var(--font-geist), sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.5;
+}
+
+h1, h2, h3, h4, h5, h6, p, li, dt, dd, blockquote, figcaption {
+  font-family: var(--font-sans);
 }
 
 a { color: var(--primary); text-decoration: none; }
@@ -63,7 +67,6 @@ p { margin: 0; }
 
 .auth-card, .card, .panel {
   background: var(--canvas);
-  border: 1px solid var(--hairline);
   border-radius: 16px;
   padding: 24px;
 }
@@ -260,9 +263,13 @@ p { margin: 0; }
   color: var(--ink-muted);
 }
 .dash { display: grid; gap: 24px; }
+.dash-section { display: grid; gap: 16px; }
+.dash-section-heading { display: flex; align-items: center; gap: 10px; }
 .incoming-title { display: flex; align-items: center; gap: 8px; }
 .incoming-alert { width: 28px; height: 28px; flex: none; }
-.dash-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding-top: 16px; }
+.dash-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.dash-finance-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 16px; align-items: start; }
+.dash-bar-chart { position: relative; height: 260px; width: 100%; }
 .dash-list { display: grid; gap: 10px; margin: 0; padding-left: 18px; }
 .dash-list li { display: grid; }
 .dash-figure { font-size: 32px; font-weight: 700; letter-spacing: -0.04em; margin: 0; }
@@ -270,7 +277,24 @@ p { margin: 0; }
 .money-out { color: #dd5b00; }
 .score-win { color: var(--green); font-weight: 700; }
 .score-loss { color: #d31515; font-weight: 700; }
-.dash-chart { max-width: 220px; }
+.dash-chart { max-width: 240px; height: 200px; margin: 0 auto; }
+.play-fixtures-split { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); gap: 16px; align-items: start; }
+.play-match-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 12px; width: 100%; }
+.play-match-head { grid-column: 2; text-align: center; display: grid; gap: 4px; justify-items: center; }
+.play-match-title-row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.play-match-rsvp { grid-column: 3; justify-self: end; }
+.play-match-versus { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; text-align: center; padding: 8px 0; }
+.play-match-team { font-weight: 700; font-size: 16px; }
+.play-match-when { display: grid; gap: 2px; }
+.play-match-time { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.play-match-footer { display: flex; justify-content: flex-end; }
+.play-past-card { background: transparent; box-shadow: none; }
+.play-past-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.play-past-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.play-past-meta { display: grid; gap: 2px; }
+.play-data-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.play-perf-row { display: flex; align-items: center; gap: 24px; height: 56px; }
+.play-perf-stat { display: grid; gap: 4px; }
 html.dark {
   --canvas: #161616;
   --canvas-soft: #222222;
@@ -761,6 +785,7 @@ html.dark .chip-leisure { background: #3b2a66; color: #c4b5fd; }
 
 @media (max-width: 960px) {
   .stats, .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-finance-split, .play-fixtures-split { grid-template-columns: 1fr; }
   .lineup-layout { grid-template-columns: 1fr; gap: 24px; }
   .lineup-board-area { justify-content: center; }
   .shell { grid-template-columns: 1fr; }
@@ -781,7 +806,7 @@ html.dark .chip-leisure { background: #3b2a66; color: #c4b5fd; }
 
 @media (max-width: 640px) {
   h1 { font-size: 32px; }
-  .form-grid, .stats, .dash-grid { grid-template-columns: 1fr; }
+  .form-grid, .stats, .dash-grid, .play-data-grid { grid-template-columns: 1fr; }
   .auth-card, .card, .panel { padding: 16px; }
   .register-surface { padding: 16px; }
   .register-columns { flex-direction: column; }

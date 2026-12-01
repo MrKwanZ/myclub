@@ -56,3 +56,45 @@ export function shouldRemindEventReply(
   const unanswered = !status || status === "unanswered";
   return role === "player" && playerLinked && unanswered;
 }
+
+export interface MonthlyBalancePoint {
+  month: string;
+  label: string;
+  balance: number;
+}
+
+/** Aggregates transactions into chronological monthly net balances (income minus expense). */
+export function monthlyBalances(
+  transactions: { date: string; type: "income" | "expense"; amount: string }[],
+): MonthlyBalancePoint[] {
+  const byMonth = new Map<string, number>();
+  for (const tx of transactions) {
+    if (!/^\d{4}-\d{2}/.test(tx.date)) continue;
+    const month = tx.date.slice(0, 7);
+    const amount = Number(tx.amount);
+    if (!Number.isFinite(amount)) continue;
+    const cents = Math.round(amount * 100);
+    const delta = tx.type === "income" ? cents : -cents;
+    byMonth.set(month, (byMonth.get(month) ?? 0) + delta);
+  }
+  return Array.from(byMonth.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, cents]) => {
+      const [year, monthNum] = month.split("-").map(Number);
+      const label = new Date(year, monthNum - 1, 1).toLocaleDateString("en-US", {
+        month: "short",
+        year: "numeric",
+      });
+      return { month, label, balance: cents / 100 };
+    });
+}
+
+/** Returns the most recent transactions sorted by date descending, then id descending. */
+export function recentTransactions<T extends { date: string; id: string }>(
+  transactions: T[],
+  limit = 5,
+): T[] {
+  return [...transactions]
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+    .slice(0, limit);
+}

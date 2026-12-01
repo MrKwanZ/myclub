@@ -117,6 +117,9 @@ export async function dashboardFor(clubId: string) {
   const today = localISODate();
   const from = utcDate(addDays(today, -29));
   const todayDate = utcDate(today);
+  const currentYear = today.slice(0, 4);
+  const yearStart = utcDate(`${currentYear}-01-01`);
+  const yearEnd = utcDate(`${currentYear}-12-31`);
 
   const [playerCount, attendanceRows, results, balance, upcoming, transactions, scorers, assists, injured, pastResults] =
     await Promise.all([
@@ -130,7 +133,7 @@ export async function dashboardFor(clubId: string) {
     }),
     prisma.event.groupBy({
       by: ["result"],
-      where: { clubId, type: "match", result: { not: null } },
+      where: { clubId, type: "match", result: { not: null }, date: { gte: yearStart, lte: yearEnd } },
       _count: { _all: true },
     }),
     clubBalance(clubId),

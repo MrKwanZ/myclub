@@ -5,6 +5,9 @@ import {
   formatUsdInteger,
   incomingEventMessage,
   incomingEventTitle,
+  isWithinHoursOfStart,
+  monthlyBalances,
+  recentTransactions,
   scoreResultClass,
   shouldRemindEventReply,
 } from "./index.ts";
@@ -83,5 +86,56 @@ describe("incoming event notice", () => {
     assert.equal(shouldRemindEventReply("player", true, "present"), false);
     assert.equal(shouldRemindEventReply("player", false, "unanswered"), false);
     assert.equal(shouldRemindEventReply("manager", true, "unanswered"), false);
+  });
+});
+
+describe("monthly balances", () => {
+  it("calculates net balance (income minus expense) per month in chronological order", () => {
+    const result = monthlyBalances([
+      { date: "2026-11-10", type: "income", amount: "500.00" },
+      { date: "2026-11-12", type: "expense", amount: "120.00" },
+      { date: "2026-10-05", type: "income", amount: "200.00" },
+      { date: "2026-10-20", type: "expense", amount: "250.00" },
+    ]);
+    assert.deepEqual(result, [
+      { month: "2026-10", label: "Oct 2026", balance: -50 },
+      { month: "2026-11", label: "Nov 2026", balance: 380 },
+    ]);
+  });
+
+  it("returns an empty array when there are no valid transactions", () => {
+    assert.deepEqual(monthlyBalances([]), []);
+  });
+});
+
+describe("recent transactions", () => {
+  it("orders transactions by date descending and limits to 5", () => {
+    const rows = [
+      { id: "1", date: "2026-11-01" },
+      { id: "2", date: "2026-11-05" },
+      { id: "3", date: "2026-11-03" },
+      { id: "4", date: "2026-11-06" },
+      { id: "5", date: "2026-11-02" },
+      { id: "6", date: "2026-11-04" },
+    ];
+    assert.deepEqual(
+      recentTransactions(rows, 5).map((r) => r.id),
+      ["4", "2", "6", "3", "5"],
+    );
+  });
+});
+
+describe("12-hour RSVP lock", () => {
+  it("returns true when the event begins within 12 hours or has started", () => {
+    const now = new Date(2026, 11, 1, 10, 0);
+    assert.equal(isWithinHoursOfStart("2026-12-01", "22:00", 12, now), true);
+    assert.equal(isWithinHoursOfStart("2026-12-01", "18:00", 12, now), true);
+    assert.equal(isWithinHoursOfStart("2026-12-01", "09:00", 12, now), true);
+  });
+
+  it("returns false when the event is more than 12 hours away", () => {
+    const now = new Date(2026, 11, 1, 10, 0);
+    assert.equal(isWithinHoursOfStart("2026-12-01", "22:01", 12, now), false);
+    assert.equal(isWithinHoursOfStart("2026-12-02", "10:00", 12, now), false);
   });
 });

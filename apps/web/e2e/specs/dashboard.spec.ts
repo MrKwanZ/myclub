@@ -5,44 +5,62 @@ import { SEED } from "../fixtures/seed";
 test.describe("Manager Dashboard", () => {
   test.use({ storageState: "e2e/.auth/manager.json" });
 
-  test("Games tab shows the match title and colored scores, and the heading greets by time of day", async ({
+  test("reorganized sections display Finance, Fixtures & Results, and Players without tabs", async ({
     page,
     api,
   }) => {
     const login = await api.login({ email: SEED.manager.email, password: SEED.manager.password });
     const clubId = login.user.memberships.find((membership) => membership.club.name === SEED.manager.clubName)?.clubId;
-    const title = `Title Fixture ${Date.now().toString().slice(-4)}`;
+    const suffix = Date.now().toString().slice(-4);
+    const title = `Title Fixture ${suffix}`;
+    const opponent = `Title FC ${suffix}`;
     await api.createEvent(login.token, clubId!, {
       type: "match",
       name: title,
       date: offsetDaysISO(6),
       startTime: "16:00",
       location: "North Pitch",
-      opponent: "Title FC",
+      opponent,
     });
 
     await page.goto("/dashboard");
     await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening), Alex Manager/ })).toBeVisible();
 
-    const incoming = page.locator(".dash-list li").filter({ hasText: title });
-    await expect(incoming.getByText(title)).toBeVisible();
-    await expect(incoming.getByText(/North Pitch/)).toBeVisible();
+    // Tabs are replaced by 3 h2 sections in order
+    await expect(page.getByRole("tab")).toHaveCount(0);
+    const sectionHeadings = await page.locator("section.dash-section h2").allTextContents();
+    expect(sectionHeadings).toEqual(["Finance", "Fixtures & Results", "Players"]);
 
-    const past = page.locator(".dash-list li").filter({ hasText: "League Opener" });
+    // Finance section: 3 cards, monthly balance bar chart, and recent 5 transactions table
+    await expect(page.locator(".dash-figure", { hasText: "$380" })).toBeVisible();
+    await expect(page.locator(".dash-figure", { hasText: "$500" })).toBeVisible();
+    await expect(page.locator(".dash-figure", { hasText: "$120" })).toBeVisible();
+    await expect(page.getByTestId("monthly-balance-chart")).toBeVisible();
+    const txTable = page.getByRole("grid", { name: "Recent transactions" });
+    await expect(txTable).toBeVisible();
+    expect(await txTable.locator("tbody tr").count()).toBeLessThanOrEqual(5);
+
+    // Fixtures & Results section: incoming game shows opponent instead of venue, past results shows 1, Year Results doughnut chart
+    await expect(page.getByText("下一場賽事")).toBeVisible();
+    const incoming = page.locator(".dash-list li").filter({ hasText: `vs ${opponent}` });
+    await expect(incoming).toBeVisible();
+    await expect(page.getByText("North Pitch")).toHaveCount(0);
+
+    const pastCard = page.locator("section").filter({ hasText: "Fixtures & Results" }).locator(".dash-list").nth(1);
+    await expect(pastCard.locator("li")).toHaveCount(1);
+    const past = pastCard.locator("li").filter({ hasText: "League Opener" });
     await expect(past.locator(".score-win")).toHaveText("3–1");
     await expect(past.getByText(/\bwin\b|\bloss\b|\bdraw\b/i)).toHaveCount(0);
     await expect(page.getByText("City Rovers")).toBeVisible();
+    await expect(page.getByTestId("year-results-chart")).toBeVisible();
 
-    // Players tab
-    await page.getByRole("tab", { name: "Players" }).click();
+    // Players section: player count chip next to heading, top scorer/assist/injury cards, and players table
+    await expect(page.getByTestId("player-count-chip")).toBeVisible();
     await expect(page.getByText(SEED.player.name).first()).toBeVisible();
     await expect(page.getByText("Leo Keeper").first()).toBeVisible();
     await expect(page.getByText("Shoulder").first()).toBeVisible();
-
-    // Finance tab
-    await page.getByRole("tab", { name: "Finance" }).click();
-    await expect(page.getByText("$380")).toBeVisible();
-    await expect(page.getByText("$500")).toBeVisible();
-    await expect(page.getByText("$120")).toBeVisible();
+    const playersTable = page.getByRole("grid", { name: "Players" });
+    await expect(playersTable).toBeVisible();
+    await expect(playersTable.getByText(SEED.player.name)).toBeVisible();
   });
 });
