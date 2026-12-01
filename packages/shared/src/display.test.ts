@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   dashboardGreeting,
+  formatUsdAccounting,
   formatUsdInteger,
   incomingEventMessage,
   incomingEventTitle,
   isWithinHoursOfStart,
+  last12MonthsIncomeExpense,
   monthlyBalances,
   recentTransactions,
   scoreResultClass,
@@ -43,6 +45,16 @@ describe("USD currency integers", () => {
     assert.equal(formatUsdInteger(""), null);
     assert.equal(formatUsdInteger(null), null);
     assert.equal(formatUsdInteger("nope"), null);
+  });
+
+  it("brackets negative balances with accounting format", () => {
+    assert.equal(formatUsdAccounting(1000), "$1,000");
+    assert.equal(formatUsdAccounting(0), "$0");
+    assert.equal(formatUsdAccounting(-0.2), "$0");
+    assert.equal(formatUsdAccounting("-250.00"), "($250)");
+    assert.equal(formatUsdAccounting(-1200.5), "($1,201)");
+    assert.equal(formatUsdAccounting(null), null);
+    assert.equal(formatUsdAccounting(""), null);
   });
 });
 
@@ -104,6 +116,39 @@ describe("monthly balances", () => {
 
   it("returns an empty array when there are no valid transactions", () => {
     assert.deepEqual(monthlyBalances([]), []);
+  });
+});
+
+describe("last 12 months income and expense", () => {
+  it("builds 12 chronological months, aggregates income/expense, and computes net balance", () => {
+    const now = new Date(2026, 11, 1); // Dec 2026 -> Jan 2026 .. Dec 2026
+    const result = last12MonthsIncomeExpense(
+      [
+        { date: "2025-12-15", type: "income", amount: "9999.00" }, // outside 12-month window
+        { date: "2026-01-10", type: "income", amount: "1000.00" },
+        { date: "2026-01-20", type: "expense", amount: "400.00" },
+        { date: "2026-12-01", type: "expense", amount: "800.00" },
+      ],
+      now,
+    );
+
+    assert.equal(result.months.length, 12);
+    assert.equal(result.months[0].month, "2026-01");
+    assert.equal(result.months[0].income, 1000);
+    assert.equal(result.months[0].expense, 400);
+    assert.equal(result.months[11].month, "2026-12");
+    assert.equal(result.months[11].income, 0);
+    assert.equal(result.months[11].expense, 800);
+    assert.equal(result.balance, -200);
+  });
+
+  it("returns 12 zeroed months and 0 balance when there are no transactions", () => {
+    const now = new Date(2026, 2, 15); // Mar 2026 -> Apr 2025 .. Mar 2026
+    const result = last12MonthsIncomeExpense([], now);
+    assert.equal(result.months.length, 12);
+    assert.equal(result.months[0].month, "2025-04");
+    assert.equal(result.months[11].month, "2026-03");
+    assert.equal(result.balance, 0);
   });
 });
 

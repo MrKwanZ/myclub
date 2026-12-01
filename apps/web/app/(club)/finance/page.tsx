@@ -2,6 +2,12 @@
 
 import { ChoiceMenu } from "@/components/ChoiceMenu";
 import { NotificationCentre } from "@/components/NotificationCentre";
+import {
+  FinanceFilterButton,
+  onTableSort,
+  SortableColumn,
+  TableToolbar,
+} from "@/components/TableControls";
 import { api } from "@/lib/api";
 import { validateDateInput, validateMoneyInput, validateWithSchema } from "@/lib/fieldValidation";
 import {
@@ -15,11 +21,16 @@ import {
 import { useSession } from "@/lib/session";
 import { usePagedRows } from "@/lib/usePagedRows";
 import {
+  formatUsdAccounting,
+  formatUsdInteger,
+  last12MonthsIncomeExpense,
   localISODate,
   managesClub,
+  queryFinanceRows,
   transactionTypes,
-  formatUsdInteger,
   transactionWriteSchema,
+  type ColumnSort,
+  type FinanceFilters,
   type Transaction,
 } from "@myclub/shared";
 import { EllipsisVertical, Pencil, Plus, TrashBin } from "@gravity-ui/icons";
@@ -27,6 +38,7 @@ import { Icon } from "@gravity-ui/uikit";
 import {
   Button,
   Calendar,
+  Card,
   Chip,
   DateField,
   DatePicker,
@@ -43,11 +55,18 @@ import {
   TextField,
 } from "@heroui/react";
 import { parseDate } from "@internationalized/date";
-import { ArcElement, Chart as ChartJS, Legend, Tooltip } from "chart.js";
+import {
+  BarElement,
+  CategoryScale,
+  Chart as ChartJS,
+  Legend,
+  LinearScale,
+  Tooltip,
+} from "chart.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Doughnut } from "react-chartjs-2";
+import { Bar } from "react-chartjs-2";
 
-ChartJS.register(ArcElement, Tooltip, Legend);
+ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip, Legend);
 
 const typeOptions = transactionTypes.map((value) => ({
   id: value,
@@ -61,6 +80,28 @@ type TransactionForm = {
   item: string;
   notes: string;
 };
+
+const emptyFinanceFilters: FinanceFilters = {
+  search: "",
+  start: null,
+  end: null,
+  item: "",
+  type: null,
+  minAmount: null,
+  notes: "",
+};
+
+function financeFiltersActive(filters: FinanceFilters) {
+  return (
+    filters.search.trim() !== "" ||
+    filters.start != null ||
+    filters.end != null ||
+    filters.item.trim() !== "" ||
+    filters.type != null ||
+    filters.minAmount != null ||
+    filters.notes.trim() !== ""
+  );
+}
 
 const emptyForm: TransactionForm = {
   type: "income",
@@ -94,6 +135,8 @@ function formFromTransaction(row: Transaction): TransactionForm {
 export default function FinancePage() {
   const session = useSession();
   const [rows, setRows] = useState<Transaction[]>([]);
+  const [filters, setFilters] = useState<FinanceFilters>(emptyFinanceFilters);
+  const [sort, setSort] = useState<ColumnSort>({ column: "date", direction: "descending" });
   const [balance, setBalance] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<"item" | "date" | "amount" | "notes", string>>>({});
@@ -102,11 +145,10 @@ export default function FinancePage() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const amountDraft = useRef(form.amount);
-  const ordered = useMemo(
-    () => [...rows].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)),
-    [rows],
-  );
+  const ordered = useMemo(() => queryFinanceRows(rows, filters, sort), [rows, filters, sort]);
   const page = usePagedRows(ordered, 10);
+  const filtering = financeFiltersActive(filters);
+  const amounts = useMemo(() => rows.map((row) => Number(row.amount)).filter((amount) => Number.isFinite(amount)), [rows]);
   const flow = useMemo(() => {
     let income = 0;
     let expense = 0;
@@ -117,6 +159,7 @@ export default function FinancePage() {
     }
     return { income, expense };
   }, [rows]);
+  const overview = useMemo(() => last12MonthsIncomeExpense(rows), [rows]);
 
   useEffect(() => {
     setForm((current) => ({ ...current, date: current.date || localISODate() }));
@@ -272,34 +315,100 @@ export default function FinancePage() {
           </Button>
         </div>
       </div>
-      <article className="card balance-card">
-        <div className="stat">
-          <span className="eyebrow">BALANCE</span>
-          <b data-testid="balance-value">{balance == null ? "–" : (formatUsdInteger(balance) ?? "–")}</b>
-        </div>
-        {rows.length > 0 ? (
-          <div className="balance-chart" data-testid="balance-chart">
-            <Doughnut
+      <div className="dash-grid">
+        <Card>
+          <Card.Header>
+            <Card.Title>Account balance</Card.Title>
+          </Card.Header>
+          <Card.Content>
+            <p className="dash-figure" data-testid="balance-value">
+              {balance == null ? "–" : (formatUsdAccounting(balance) ?? "–")}
+            </p>
+          </Card.Content>
+        </Card>
+        <Card>
+          <Card.Header>
+            <Card.Title>Income</Card.Title>
+          </Card.Header>
+          <Card.Content>
+            <p className="dash-figure money-in" data-testid="income-value">
+              {balance == null ? "–" : (formatUsdInteger(flow.income) ?? "–")}
+            </p>
+          </Card.Content>
+        </Card>
+        <Card>
+          <Card.Header>
+            <Card.Title>Expense</Card.Title>
+          </Card.Header>
+          <Card.Content>
+            <p className="dash-figure money-out" data-testid="expense-value">
+              {balance == null ? "–" : (formatUsdInteger(flow.expense) ?? "–")}
+            </p>
+          </Card.Content>
+        </Card>
+      </div>
+      <Card className="finance-overview-card">
+        <Card.Header className="finance-overview-header">
+          <h2 className="finance-overview-heading">Income and Expense Overview</h2>
+          <div className="finance-overview-legend" aria-label="Chart legend">
+            <span className="finance-legend-item">
+              <span className="finance-legend-swatch finance-legend-income" aria-hidden="true" />
+              Income
+            </span>
+            <span className="finance-legend-item">
+              <span className="finance-legend-swatch finance-legend-expense" aria-hidden="true" />
+              Expense
+            </span>
+          </div>
+        </Card.Header>
+        <Card.Content className="finance-overview-content">
+          <div className="finance-overview-summary">
+            <p className="dash-figure" data-testid="past-12-months-balance">
+              {balance == null ? "–" : (formatUsdAccounting(overview.balance) ?? "–")}
+            </p>
+            <span className="muted finance-overview-caption">Past 12 months balance</span>
+          </div>
+          <div className="finance-bar-chart" data-testid="income-expense-chart">
+            <Bar
               data={{
-                labels: ["Income", "Expense"],
+                labels: overview.months.map((point) => point.label),
                 datasets: [
                   {
-                    data: [flow.income, flow.expense],
-                    backgroundColor: ["#1aae39", "#dd5b00"],
-                    borderWidth: 0,
+                    label: "Income",
+                    data: overview.months.map((point) => point.income),
+                    backgroundColor: "#1aae39",
+                    borderRadius: 4,
+                  },
+                  {
+                    label: "Expense",
+                    data: overview.months.map((point) => point.expense),
+                    backgroundColor: "#d31515",
+                    borderRadius: 4,
                   },
                 ],
               }}
               options={{
-                plugins: { legend: { position: "bottom" } },
                 maintainAspectRatio: false,
+                plugins: {
+                  legend: { display: false },
+                },
+                scales: {
+                  y: { beginAtZero: true },
+                },
               }}
             />
           </div>
-        ) : null}
-      </article>
+        </Card.Content>
+      </Card>
       {error && !editor ? <p className="muted">{error}</p> : null}
-      {page.loading && page.rows.length === 0 ? (
+      <TableToolbar
+        placeholder="Search for transaction…"
+        search={filters.search}
+        onSearchChange={(search) => setFilters((current) => ({ ...current, search }))}
+      >
+        <FinanceFilterButton amounts={amounts} filters={filters} onChange={setFilters} />
+      </TableToolbar>
+      {!filtering && page.loading && page.rows.length === 0 ? (
         <div className="card row">
           <Spinner />
           <span className="muted">Loading transactions…</span>
@@ -307,13 +416,17 @@ export default function FinancePage() {
       ) : (
         <Table>
           <Table.ScrollContainer>
-            <Table.Content aria-label="Transactions">
+            <Table.Content
+              aria-label="Transactions"
+              sortDescriptor={sort}
+              onSortChange={(descriptor) => onTableSort(descriptor, setSort)}
+            >
               <Table.Header>
-                <Table.Column isRowHeader>Date</Table.Column>
-                <Table.Column>Item</Table.Column>
-                <Table.Column>Type</Table.Column>
-                <Table.Column>Amount</Table.Column>
-                <Table.Column>Notes</Table.Column>
+                <SortableColumn id="date" label="Date" isRowHeader />
+                <SortableColumn id="item" label="Item" />
+                <SortableColumn id="type" label="Type" />
+                <SortableColumn id="amount" label="Amount" />
+                <SortableColumn id="notes" label="Notes" />
                 <Table.Column>
                   <span className="row-actions">Actions</span>
                 </Table.Column>
@@ -321,7 +434,7 @@ export default function FinancePage() {
               <Table.Body>
                 {page.rows.length === 0 ? (
                   <Table.Row>
-                    <Table.Cell>No transactions yet.</Table.Cell>
+                    <Table.Cell>{filtering ? "No transactions match." : "No transactions yet."}</Table.Cell>
                     <Table.Cell />
                     <Table.Cell />
                     <Table.Cell />

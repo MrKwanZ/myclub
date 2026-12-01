@@ -2,6 +2,7 @@
 
 import { AnnouncementModal } from "@/components/AnnouncementModal";
 import { NotificationCentre } from "@/components/NotificationCentre";
+import { onTableSort, SortableColumn } from "@/components/TableControls";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import {
@@ -13,10 +14,15 @@ import {
   managesClub,
   monthlyBalances,
   playerStatusLabel,
+  queryFinanceRows,
+  queryRosterRows,
   recentTransactions,
   scoreResultClass,
+  type ColumnSort,
   type Dashboard,
+  type FinanceFilters,
   type Player,
+  type RosterFilters,
   type Transaction,
 } from "@myclub/shared";
 import { Plus } from "@gravity-ui/icons";
@@ -42,14 +48,23 @@ function statusColor(status: string): "success" | "warning" | "danger" {
   return "success";
 }
 
-function byShirt(a: Player, b: Player) {
-  if (a.shirtNumber == null && b.shirtNumber != null) return 1;
-  if (a.shirtNumber != null && b.shirtNumber == null) return -1;
-  if (a.shirtNumber != null && b.shirtNumber != null && a.shirtNumber !== b.shirtNumber) {
-    return a.shirtNumber - b.shirtNumber;
-  }
-  return a.name.localeCompare(b.name);
-}
+const dashboardRosterFilters: RosterFilters = {
+  search: "",
+  name: "",
+  positions: [],
+  shirtNumber: "",
+  statuses: [],
+};
+
+const dashboardFinanceFilters: FinanceFilters = {
+  search: "",
+  start: null,
+  end: null,
+  item: "",
+  type: null,
+  minAmount: null,
+  notes: "",
+};
 
 export default function DashboardPage() {
   const session = useSession();
@@ -58,6 +73,8 @@ export default function DashboardPage() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [announceOpen, setAnnounceOpen] = useState(false);
+  const [playerSort, setPlayerSort] = useState<ColumnSort>({ column: "shirtNumber", direction: "ascending" });
+  const [transactionSort, setTransactionSort] = useState<ColumnSort>({ column: "date", direction: "descending" });
 
   useEffect(() => {
     if (
@@ -95,8 +112,14 @@ export default function DashboardPage() {
   }, [session.status, session.token, session.clubId, session.role]);
 
   const monthlyBalanceRows = useMemo(() => monthlyBalances(transactions), [transactions]);
-  const recentTxRows = useMemo(() => recentTransactions(transactions, 5), [transactions]);
-  const orderedPlayers = useMemo(() => [...players].sort(byShirt), [players]);
+  const recentTxRows = useMemo(
+    () => queryFinanceRows(recentTransactions(transactions, 5), dashboardFinanceFilters, transactionSort),
+    [transactions, transactionSort],
+  );
+  const orderedPlayers = useMemo(
+    () => queryRosterRows(players, dashboardRosterFilters, playerSort),
+    [players, playerSort],
+  );
 
   return (
     <div className="dash">
@@ -186,13 +209,17 @@ export default function DashboardPage() {
 
           <Table>
             <Table.ScrollContainer>
-              <Table.Content aria-label="Recent transactions">
+              <Table.Content
+                aria-label="Recent transactions"
+                sortDescriptor={transactionSort}
+                onSortChange={(descriptor) => onTableSort(descriptor, setTransactionSort)}
+              >
                 <Table.Header>
-                  <Table.Column isRowHeader>Date</Table.Column>
-                  <Table.Column>Item</Table.Column>
-                  <Table.Column>Type</Table.Column>
-                  <Table.Column>Amount</Table.Column>
-                  <Table.Column>Notes</Table.Column>
+                  <SortableColumn id="date" label="Date" isRowHeader />
+                  <SortableColumn id="item" label="Item" />
+                  <SortableColumn id="type" label="Type" />
+                  <SortableColumn id="amount" label="Amount" />
+                  <SortableColumn id="notes" label="Notes" />
                 </Table.Header>
                 <Table.Body>
                   {recentTxRows.length === 0 ? (
@@ -352,13 +379,17 @@ export default function DashboardPage() {
 
         <Table>
           <Table.ScrollContainer>
-            <Table.Content aria-label="Players">
+            <Table.Content
+              aria-label="Players"
+              sortDescriptor={playerSort}
+              onSortChange={(descriptor) => onTableSort(descriptor, setPlayerSort)}
+            >
               <Table.Header>
-                <Table.Column isRowHeader>Player</Table.Column>
-                <Table.Column>Position</Table.Column>
-                <Table.Column>No.</Table.Column>
-                <Table.Column>Status</Table.Column>
-                <Table.Column>Attendance</Table.Column>
+                <SortableColumn id="name" label="Player" isRowHeader />
+                <SortableColumn id="position" label="Position" />
+                <SortableColumn id="shirtNumber" label="No." />
+                <SortableColumn id="status" label="Status" />
+                <SortableColumn id="attendance" label="Attendance" />
               </Table.Header>
               <Table.Body>
                 {orderedPlayers.length === 0 ? (

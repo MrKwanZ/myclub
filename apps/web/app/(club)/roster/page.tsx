@@ -2,14 +2,46 @@
 
 import { NotificationCentre } from "@/components/NotificationCentre";
 import { PlayerFormModal } from "@/components/PlayerFormModal";
+import {
+  onTableSort,
+  RosterFilterButton,
+  SortableColumn,
+  TableToolbar,
+} from "@/components/TableControls";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { usePagedRows } from "@/lib/usePagedRows";
-import { canonicalPosition, managesClub, playerStatusLabel, type Player } from "@myclub/shared";
+import {
+  canonicalPosition,
+  managesClub,
+  playerStatusLabel,
+  queryRosterRows,
+  type ColumnSort,
+  type Player,
+  type RosterFilters,
+} from "@myclub/shared";
 import { Plus } from "@gravity-ui/icons";
 import { Icon } from "@gravity-ui/uikit";
 import { Button, Chip, Link, Spinner, Table } from "@heroui/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+
+const emptyRosterFilters: RosterFilters = {
+  search: "",
+  name: "",
+  positions: [],
+  shirtNumber: "",
+  statuses: [],
+};
+
+function rosterFiltersActive(filters: RosterFilters) {
+  return (
+    filters.search.trim() !== "" ||
+    filters.name.trim() !== "" ||
+    filters.shirtNumber.trim() !== "" ||
+    filters.positions.length > 0 ||
+    filters.statuses.length > 0
+  );
+}
 
 function statusColor(status: string): "success" | "warning" | "danger" {
   if (status === "injured") return "warning";
@@ -17,22 +49,16 @@ function statusColor(status: string): "success" | "warning" | "danger" {
   return "success";
 }
 
-function byShirt(a: Player, b: Player) {
-  if (a.shirtNumber == null && b.shirtNumber != null) return 1;
-  if (a.shirtNumber != null && b.shirtNumber == null) return -1;
-  if (a.shirtNumber != null && b.shirtNumber != null && a.shirtNumber !== b.shirtNumber) {
-    return a.shirtNumber - b.shirtNumber;
-  }
-  return a.name.localeCompare(b.name);
-}
-
 export default function RosterPage() {
   const session = useSession();
   const [players, setPlayers] = useState<Player[]>([]);
+  const [filters, setFilters] = useState<RosterFilters>(emptyRosterFilters);
+  const [sort, setSort] = useState<ColumnSort>({ column: "shirtNumber", direction: "ascending" });
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ordered = useMemo(() => [...players].sort(byShirt), [players]);
+  const ordered = useMemo(() => queryRosterRows(players, filters, sort), [players, filters, sort]);
   const page = usePagedRows(ordered, 10);
+  const filtering = rosterFiltersActive(filters);
 
   const load = useCallback(async () => {
     if (!session.token || !session.clubId) return;
@@ -66,7 +92,14 @@ export default function RosterPage() {
         </div>
       </div>
       {error ? <p className="banner">{error}</p> : null}
-      {page.loading && page.rows.length === 0 ? (
+      <TableToolbar
+        placeholder="Search for player…"
+        search={filters.search}
+        onSearchChange={(search) => setFilters((current) => ({ ...current, search }))}
+      >
+        <RosterFilterButton filters={filters} onChange={setFilters} />
+      </TableToolbar>
+      {!filtering && page.loading && page.rows.length === 0 ? (
         <div className="card row">
           <Spinner />
           <span className="muted">Loading players…</span>
@@ -74,18 +107,22 @@ export default function RosterPage() {
       ) : (
         <Table>
           <Table.ScrollContainer>
-            <Table.Content aria-label="Roster">
+            <Table.Content
+              aria-label="Roster"
+              sortDescriptor={sort}
+              onSortChange={(descriptor) => onTableSort(descriptor, setSort)}
+            >
               <Table.Header>
-                <Table.Column isRowHeader>Player</Table.Column>
-                <Table.Column>Position</Table.Column>
-                <Table.Column>No.</Table.Column>
-                <Table.Column>Status</Table.Column>
-                <Table.Column>Attendance</Table.Column>
+                <SortableColumn id="name" label="Player" isRowHeader />
+                <SortableColumn id="position" label="Position" />
+                <SortableColumn id="shirtNumber" label="No." />
+                <SortableColumn id="status" label="Status" />
+                <SortableColumn id="attendance" label="Attendance" />
               </Table.Header>
               <Table.Body>
                 {page.rows.length === 0 ? (
                   <Table.Row>
-                    <Table.Cell>No players yet.</Table.Cell>
+                    <Table.Cell>{filtering ? "No players match." : "No players yet."}</Table.Cell>
                     <Table.Cell />
                     <Table.Cell />
                     <Table.Cell />

@@ -2,6 +2,12 @@
 
 import { ChoiceMenu } from "@/components/ChoiceMenu";
 import { NotificationCentre } from "@/components/NotificationCentre";
+import {
+  InventoryFilterButton,
+  onTableSort,
+  SortableColumn,
+  TableToolbar,
+} from "@/components/TableControls";
 import { api } from "@/lib/api";
 import { validateIntInput, validateWithSchema } from "@/lib/fieldValidation";
 import {
@@ -18,6 +24,9 @@ import {
   inventoryTypes,
   inventoryWriteSchema,
   managesClub,
+  queryInventoryRows,
+  type ColumnSort,
+  type InventoryFilters,
   type InventoryItem,
   type InventoryType,
 } from "@myclub/shared";
@@ -38,7 +47,7 @@ import {
   TextArea,
   TextField,
 } from "@heroui/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 const typeOptions = inventoryTypes.map((value) => ({
   id: value,
@@ -51,6 +60,24 @@ type InventoryForm = {
   quantity: string;
   notes: string;
 };
+
+const emptyInventoryFilters: InventoryFilters = {
+  search: "",
+  name: "",
+  types: [],
+  minQuantity: null,
+  notes: "",
+};
+
+function inventoryFiltersActive(filters: InventoryFilters) {
+  return (
+    filters.search.trim() !== "" ||
+    filters.name.trim() !== "" ||
+    filters.types.length > 0 ||
+    filters.minQuantity != null ||
+    filters.notes.trim() !== ""
+  );
+}
 
 const emptyForm: InventoryForm = {
   item: "",
@@ -77,6 +104,8 @@ function formFromInventoryItem(row: InventoryItem): InventoryForm {
 export default function InventoryPage() {
   const session = useSession();
   const [rows, setRows] = useState<InventoryItem[]>([]);
+  const [filters, setFilters] = useState<InventoryFilters>(emptyInventoryFilters);
+  const [sort, setSort] = useState<ColumnSort | null>(null);
   const [form, setForm] = useState<InventoryForm>(emptyForm);
   const [fieldErrors, setFieldErrors] = useState<
     Partial<Record<"item" | "type" | "quantity" | "notes", string>>
@@ -86,7 +115,9 @@ export default function InventoryPage() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const quantityDraft = useRef(form.quantity);
-  const page = usePagedRows(rows, 10);
+  const ordered = useMemo(() => queryInventoryRows(rows, filters, sort), [rows, filters, sort]);
+  const page = usePagedRows(ordered, 10);
+  const filtering = inventoryFiltersActive(filters);
 
   const load = useCallback(async () => {
     if (!session.token || !session.clubId) return;
@@ -253,7 +284,14 @@ export default function InventoryPage() {
         </div>
       </div>
       {error && !editor ? <p className="muted">{error}</p> : null}
-      {page.loading && page.rows.length === 0 ? (
+      <TableToolbar
+        placeholder="Search for item…"
+        search={filters.search}
+        onSearchChange={(search) => setFilters((current) => ({ ...current, search }))}
+      >
+        <InventoryFilterButton filters={filters} rows={rows} onChange={setFilters} />
+      </TableToolbar>
+      {!filtering && page.loading && page.rows.length === 0 ? (
         <div className="card row">
           <Spinner />
           <span className="muted">Loading inventory…</span>
@@ -261,12 +299,16 @@ export default function InventoryPage() {
       ) : (
         <Table>
           <Table.ScrollContainer>
-            <Table.Content aria-label="Inventory">
+            <Table.Content
+              aria-label="Inventory"
+              sortDescriptor={sort ?? undefined}
+              onSortChange={(descriptor) => onTableSort(descriptor, setSort)}
+            >
               <Table.Header>
-                <Table.Column isRowHeader>Item</Table.Column>
-                <Table.Column>Type</Table.Column>
-                <Table.Column>Quantity</Table.Column>
-                <Table.Column>Notes</Table.Column>
+                <SortableColumn id="item" label="Item" isRowHeader />
+                <SortableColumn id="type" label="Type" />
+                <SortableColumn id="quantity" label="Quantity" />
+                <SortableColumn id="notes" label="Notes" />
                 <Table.Column>
                   <span className="row-actions">Actions</span>
                 </Table.Column>
@@ -274,7 +316,7 @@ export default function InventoryPage() {
               <Table.Body>
                 {page.rows.length === 0 ? (
                   <Table.Row>
-                    <Table.Cell>No equipment yet.</Table.Cell>
+                    <Table.Cell>{filtering ? "No equipment matches." : "No equipment yet."}</Table.Cell>
                     <Table.Cell />
                     <Table.Cell />
                     <Table.Cell />

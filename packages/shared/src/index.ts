@@ -9,6 +9,7 @@ export * from "./dates";
 export * from "./display";
 export * from "./labels";
 export * from "./lineup";
+export * from "./tableQuery";
 export {
   clubImportPlayerSchema,
   csvImportBlocked,

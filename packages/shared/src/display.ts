@@ -39,12 +39,27 @@ export const usdIntegerCurrencyFormat: Intl.NumberFormatOptions = {
   minimumFractionDigits: 0,
 };
 
+/** Whole-dollar USD with accounting sign (negative values bracketed, e.g. "($1,000)"). */
+export const usdAccountingCurrencyFormat: Intl.NumberFormatOptions = {
+  ...usdIntegerCurrencyFormat,
+  currencySign: "accounting",
+};
+
 /** Formats a balance or transaction amount as a whole-dollar USD value. */
 export function formatUsdInteger(raw: string | number | null | undefined): string | null {
   if (raw == null || raw === "") return null;
   const amount = typeof raw === "number" ? raw : Number(String(raw).trim());
   if (!Number.isFinite(amount)) return null;
   return new Intl.NumberFormat("en-US", usdIntegerCurrencyFormat).format(amount);
+}
+
+/** Formats a balance as whole-dollar USD with negative values bracketed in parentheses. */
+export function formatUsdAccounting(raw: string | number | null | undefined): string | null {
+  if (raw == null || raw === "") return null;
+  const amount = typeof raw === "number" ? raw : Number(String(raw).trim());
+  if (!Number.isFinite(amount)) return null;
+  const normalized = Math.round(amount) === 0 ? 0 : amount;
+  return new Intl.NumberFormat("en-US", usdAccountingCurrencyFormat).format(normalized);
 }
 
 /** True when a linked player still owes an RSVP for the event. */
@@ -89,6 +104,64 @@ export function monthlyBalances(
       });
       return { month, label, balance: carriedCents / 100 };
     });
+}
+
+export interface Last12MonthFlowPoint {
+  month: string;
+  label: string;
+  income: number;
+  expense: number;
+}
+
+export interface Last12MonthsOverview {
+  months: Last12MonthFlowPoint[];
+  balance: number;
+}
+
+/** Income and expense per month over the last 12 months ending at `now`, plus the 12-month net balance. */
+export function last12MonthsIncomeExpense(
+  transactions: { date: string; type: "income" | "expense"; amount: string }[],
+  now = new Date(),
+): Last12MonthsOverview {
+  const anchorYear = now.getFullYear();
+  const anchorMonth = now.getMonth();
+  const buckets = new Map<string, { incomeCents: number; expenseCents: number }>();
+  const months: Last12MonthFlowPoint[] = [];
+
+  for (let offset = 11; offset >= 0; offset -= 1) {
+    const date = new Date(anchorYear, anchorMonth - offset, 1);
+    const year = date.getFullYear();
+    const monthNum = date.getMonth() + 1;
+    const month = `${year}-${String(monthNum).padStart(2, "0")}`;
+    const label = date.toLocaleDateString("en-US", {
+      month: "short",
+      year: "numeric",
+    });
+    const bucket = { incomeCents: 0, expenseCents: 0 };
+    buckets.set(month, bucket);
+    months.push({ month, label, income: 0, expense: 0 });
+  }
+
+  for (const tx of transactions) {
+    if (!/^\d{4}-\d{2}/.test(tx.date)) continue;
+    const bucket = buckets.get(tx.date.slice(0, 7));
+    if (!bucket) continue;
+    const amount = Number(tx.amount);
+    if (!Number.isFinite(amount)) continue;
+    const cents = Math.round(amount * 100);
+    if (tx.type === "income") bucket.incomeCents += cents;
+    else bucket.expenseCents += cents;
+  }
+
+  let balanceCents = 0;
+  for (const point of months) {
+    const bucket = buckets.get(point.month)!;
+    point.income = bucket.incomeCents / 100;
+    point.expense = bucket.expenseCents / 100;
+    balanceCents += bucket.incomeCents - bucket.expenseCents;
+  }
+
+  return { months, balance: balanceCents / 100 };
 }
 
 /** Returns the most recent transactions sorted by date descending, then id descending. */

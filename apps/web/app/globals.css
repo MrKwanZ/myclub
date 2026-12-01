@@ -410,6 +410,24 @@ html.dark body { background: var(--canvas-soft); color: var(--ink); }
   gap: 24px;
 }
 .balance-chart { width: 180px; height: 180px; flex: none; }
+.finance-overview-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.finance-overview-heading { margin: 0; font-size: 18px; font-weight: 700; }
+.finance-overview-legend { display: flex; align-items: center; gap: 16px; font-size: 14px; }
+.finance-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.finance-legend-swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.finance-legend-income { background-color: #1aae39; }
+.finance-legend-expense { background-color: #d31515; }
+.finance-overview-content { display: grid; gap: 16px; }
+.finance-overview-summary { display: grid; gap: 2px; }
+.finance-overview-caption { font-size: 13px; }
+.finance-bar-chart { position: relative; height: 280px; width: 100%; }
 .menu-item { display: inline-flex; align-items: center; gap: 8px; }
 .modal-form { width: min(640px, calc(100vw - 32px)); }
 .row-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
@@ -522,6 +540,22 @@ html.dark .chip-leisure { background: #3b2a66; color: #c4b5fd; }
 
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .form-grid .wide { grid-column: 1 / -1; }
+
+.table-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.table-search { width: min(280px, 100%); }
+.popover.table-filter-popover {
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: min(80vh, 40rem);
+  overflow: auto;
+}
+.filter-form { display: grid; gap: 14px; margin-top: 12px; }
+.filter-slider { width: 100%; }
+.table-date-range { width: 100%; }
 
 .event-list { display: grid; gap: 12px; }
 .event-card { display: grid; gap: 10px; }
@@ -806,6 +840,8 @@ html.dark .chip-leisure { background: #3b2a66; color: #c4b5fd; }
 
 @media (max-width: 640px) {
   h1 { font-size: 32px; }
+  .table-toolbar { flex-direction: column; align-items: stretch; }
+  .table-search { width: 100%; }
   .form-grid, .stats, .dash-grid, .play-data-grid { grid-template-columns: 1fr; }
   .auth-card, .card, .panel { padding: 16px; }
   .register-surface { padding: 16px; }
