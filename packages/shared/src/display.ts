@@ -29,6 +29,24 @@ export function incomingEventMessage(
   return message;
 }
 
+/** Whole-dollar USD with a dollar sign, for example "$1,000". */
+export const usdIntegerCurrencyFormat: Intl.NumberFormatOptions = {
+  style: "currency",
+  currency: "USD",
+  currencyDisplay: "narrowSymbol",
+  currencySign: "standard",
+  maximumFractionDigits: 0,
+  minimumFractionDigits: 0,
+};
+
+/** Formats a balance or transaction amount as a whole-dollar USD value. */
+export function formatUsdInteger(raw: string | number | null | undefined): string | null {
+  if (raw == null || raw === "") return null;
+  const amount = typeof raw === "number" ? raw : Number(String(raw).trim());
+  if (!Number.isFinite(amount)) return null;
+  return new Intl.NumberFormat("en-US", usdIntegerCurrencyFormat).format(amount);
+}
+
 /** True when a linked player still owes an RSVP for the event. */
 export function shouldRemindEventReply(
   role: string | null,

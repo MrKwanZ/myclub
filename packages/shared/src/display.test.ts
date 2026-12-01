@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   dashboardGreeting,
+  formatUsdInteger,
   incomingEventMessage,
   incomingEventTitle,
   scoreResultClass,
@@ -24,6 +25,21 @@ describe("dashboard greeting", () => {
 
   it("omits the name when it is blank", () => {
     assert.equal(dashboardGreeting("   ", morning), "Good morning");
+  });
+});
+
+describe("USD currency integers", () => {
+  it("formats a balance or amount as whole dollars with the USD sign", () => {
+    assert.equal(formatUsdInteger("1000.00"), "$1,000");
+    assert.equal(formatUsdInteger(750), "$750");
+    assert.equal(formatUsdInteger("1200.50"), "$1,201");
+    assert.equal(formatUsdInteger(-20.4), "-$20");
+  });
+
+  it("returns nothing when the amount is missing or not a number", () => {
+    assert.equal(formatUsdInteger(""), null);
+    assert.equal(formatUsdInteger(null), null);
+    assert.equal(formatUsdInteger("nope"), null);
   });
 });
 

@@ -66,6 +66,7 @@ export function eventSummary(event: { type: string; opponent: string | null }) {
 export const matchResults = ["win", "loss", "draw"] as const;
 export const attendanceStatuses = ["unanswered", "present", "absent", "maybe", "late"] as const;
 export const transactionTypes = ["income", "expense"] as const;
+export const inventoryTypes = ["Ball", "Jersey", "Training", "Photography", "Medical"] as const;
 /** Roles this version assigns. `coach` is reserved in the database column and is not offered here. */
 export const membershipRoles = ["manager", "player"] as const;
 /** Roles an administrator can assign from the admin panel. */
@@ -359,6 +360,17 @@ export const transactionWriteSchema = z.object({
   notes: z.string().trim().max(2000, "Notes are too long.").optional().default(""),
 });
 
+export const inventoryWriteSchema = z.object({
+  item: z.string().trim().min(1, "Item is required.").max(120, "Item is too long."),
+  type: z.enum(inventoryTypes, { errorMap: () => ({ message: "Type is required." }) }),
+  quantity: z
+    .number({ invalid_type_error: "Quantity is required." })
+    .int("Quantity must be a whole number.")
+    .min(0, "Quantity must be 0 or more.")
+    .max(999_999, "Quantity is too large."),
+  notes: z.string().trim().max(2000, "Notes are too long.").optional().default(""),
+});
+
 export const adminUserPatchSchema = z.object({
   membershipId: z.string().min(1).nullable().optional(),
   name: z.string().trim().min(1, "Name is required.").max(80, "Name is too long."),
@@ -388,6 +400,8 @@ export type ClubWrite = z.infer<typeof clubWriteSchema>;
 export type PlayerWrite = z.infer<typeof playerWriteSchema>;
 export type EventWrite = z.infer<typeof eventWriteSchema>;
 export type TransactionWrite = z.infer<typeof transactionWriteSchema>;
+export type InventoryWrite = z.infer<typeof inventoryWriteSchema>;
+export type InventoryType = (typeof inventoryTypes)[number];
 export type ClubImport = z.infer<typeof clubImportSchema>;
 export type PlayerStatus = (typeof playerStatuses)[number];
 export type EventType = (typeof eventTypes)[number];
@@ -658,6 +672,14 @@ export interface Transaction {
   amount: string;
   date: string;
   item: string;
+  notes: string;
+}
+
+export interface InventoryItem {
+  id: string;
+  item: string;
+  type: InventoryType;
+  quantity: number;
   notes: string;
 }
 

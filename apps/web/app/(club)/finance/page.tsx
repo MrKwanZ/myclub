@@ -18,6 +18,7 @@ import {
   localISODate,
   managesClub,
   transactionTypes,
+  formatUsdInteger,
   transactionWriteSchema,
   type Transaction,
 } from "@myclub/shared";
@@ -25,20 +26,25 @@ import { EllipsisVertical, Pencil, Plus, TrashBin } from "@gravity-ui/icons";
 import { Icon } from "@gravity-ui/uikit";
 import {
   Button,
+  Calendar,
   Chip,
+  DateField,
+  DatePicker,
   Dropdown,
   FieldError,
   Form,
   Input,
   Label,
   Modal,
+  NumberField,
   Spinner,
   Table,
   TextArea,
   TextField,
 } from "@heroui/react";
+import { parseDate } from "@internationalized/date";
 import { ArcElement, Chart as ChartJS, Legend, Tooltip } from "chart.js";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Doughnut } from "react-chartjs-2";
 
 ChartJS.register(ArcElement, Tooltip, Legend);
@@ -64,6 +70,17 @@ const emptyForm: TransactionForm = {
   notes: "",
 };
 
+function dateValue(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? parseDate(value) : null;
+}
+
+/** Empty input stays unset so NumberField can format a committed USD value. */
+function amountFieldValue(raw: string): number | undefined {
+  if (!raw.trim()) return undefined;
+  const amount = Number(raw);
+  return Number.isFinite(amount) ? amount : undefined;
+}
+
 function formFromTransaction(row: Transaction): TransactionForm {
   return {
     type: row.type,
@@ -84,6 +101,7 @@ export default function FinancePage() {
   const [deleting, setDeleting] = useState<Transaction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const amountDraft = useRef(form.amount);
   const ordered = useMemo(
     () => [...rows].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)),
     [rows],
@@ -142,14 +160,18 @@ export default function FinancePage() {
   }
 
   function openCreate() {
-    setForm({ ...emptyForm, date: localISODate() });
+    const next = { ...emptyForm, date: localISODate() };
+    amountDraft.current = next.amount;
+    setForm(next);
     setFieldErrors({});
     setEditor("create");
     setError(null);
   }
 
   function openEdit(row: Transaction) {
-    setForm(formFromTransaction(row));
+    const next = formFromTransaction(row);
+    amountDraft.current = next.amount;
+    setForm(next);
     setFieldErrors({});
     setEditor(row);
     setError(null);
@@ -253,7 +275,7 @@ export default function FinancePage() {
       <article className="card balance-card">
         <div className="stat">
           <span className="eyebrow">BALANCE</span>
-          <b data-testid="balance-value">{balance ?? "–"}</b>
+          <b data-testid="balance-value">{balance == null ? "–" : (formatUsdInteger(balance) ?? "–")}</b>
         </div>
         {rows.length > 0 ? (
           <div className="balance-chart" data-testid="balance-chart">
@@ -316,7 +338,7 @@ export default function FinancePage() {
                           {row.type === "income" ? "Income" : "Expense"}
                         </Chip>
                       </Table.Cell>
-                      <Table.Cell>{row.amount}</Table.Cell>
+                      <Table.Cell>{formatUsdInteger(row.amount) ?? row.amount}</Table.Cell>
                       <Table.Cell>{row.notes || "–"}</Table.Cell>
                       <Table.Cell>
                         <div className="row-actions">
@@ -400,36 +422,81 @@ export default function FinancePage() {
                     onChange={(value) => setForm({ ...form, type: value === "expense" ? "expense" : "income" })}
                   />
                 </div>
-                <TextField
-                  name="date"
-                  type="date"
+                <DatePicker
+                  className="event-when"
+                  granularity="day"
                   isInvalid={Boolean(fieldErrors.date)}
-                  value={form.date}
+                  name="date"
+                  value={dateValue(form.date)}
                   onChange={(value) => {
-                    setForm({ ...form, date: value });
-                    if (fieldErrors.date) updateFieldError("date", validateTransactionField("date", value));
+                    const nextDate = value ? value.toString() : "";
+                    setForm({ ...form, date: nextDate });
+                    if (fieldErrors.date) updateFieldError("date", validateTransactionField("date", nextDate));
                   }}
                   onBlur={() => updateFieldError("date", validateTransactionField("date", form.date))}
                 >
                   <Label>Date</Label>
-                  <Input />
+                  <DateField.Group fullWidth>
+                    <DateField.Input>{(segment) => <DateField.Segment segment={segment} />}</DateField.Input>
+                    <DateField.Suffix>
+                      <DatePicker.Trigger>
+                        <DatePicker.TriggerIndicator />
+                      </DatePicker.Trigger>
+                    </DateField.Suffix>
+                  </DateField.Group>
                   <FieldError>{fieldErrors.date}</FieldError>
-                </TextField>
-                <TextField
+                  <DatePicker.Popover>
+                    <Calendar aria-label="Transaction date">
+                      <Calendar.Header>
+                        <Calendar.YearPickerTrigger>
+                          <Calendar.YearPickerTriggerHeading />
+                          <Calendar.YearPickerTriggerIndicator />
+                        </Calendar.YearPickerTrigger>
+                        <Calendar.NavButton slot="previous" />
+                        <Calendar.NavButton slot="next" />
+                      </Calendar.Header>
+                      <Calendar.Grid>
+                        <Calendar.GridHeader>
+                          {(day) => <Calendar.HeaderCell>{day}</Calendar.HeaderCell>}
+                        </Calendar.GridHeader>
+                        <Calendar.GridBody>{(date) => <Calendar.Cell date={date} />}</Calendar.GridBody>
+                      </Calendar.Grid>
+                      <Calendar.YearPickerGrid>
+                        <Calendar.YearPickerGridBody>
+                          {({ year }) => <Calendar.YearPickerCell year={year} />}
+                        </Calendar.YearPickerGridBody>
+                      </Calendar.YearPickerGrid>
+                    </Calendar>
+                  </DatePicker.Popover>
+                </DatePicker>
+                <NumberField
+                  key={editor === "create" ? "create" : editor?.id ?? "amount"}
                   name="amount"
-                  type="number"
-                  isInvalid={Boolean(fieldErrors.amount)}
-                  value={form.amount}
-                  onChange={(value) => {
-                    setForm({ ...form, amount: value });
-                    if (fieldErrors.amount) updateFieldError("amount", validateTransactionField("amount", value));
+                  minValue={0}
+                  step={0.01}
+                  defaultValue={amountFieldValue(form.amount)}
+                  formatOptions={{
+                    style: "currency",
+                    currency: "USD",
+                    currencyDisplay: "narrowSymbol",
                   }}
-                  onBlur={() => updateFieldError("amount", validateTransactionField("amount", form.amount))}
+                  isInvalid={Boolean(fieldErrors.amount)}
+                  onChange={(value) => {
+                    const next = value == null || Number.isNaN(value) ? "" : String(value);
+                    amountDraft.current = next;
+                    setForm((current) => ({ ...current, amount: next }));
+                    updateFieldError("amount", validateTransactionField("amount", next));
+                  }}
+                  onBlur={() => updateFieldError("amount", validateTransactionField("amount", amountDraft.current))}
                 >
                   <Label>Amount</Label>
-                  <Input min={0} step="0.01" />
+                  <NumberField.Group>
+                    <NumberField.DecrementButton />
+                    <NumberField.Input />
+                    <NumberField.IncrementButton />
+                  </NumberField.Group>
                   <FieldError>{fieldErrors.amount}</FieldError>
-                </TextField>
+                </NumberField>
                 <TextField
                   className="wide"
                   name="notes"

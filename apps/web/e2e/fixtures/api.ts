@@ -126,6 +126,16 @@ export const e2eApi = {
       body,
     });
   },
+  createInventoryItem(
+    token: string,
+    clubId: string,
+    body: { item: string; type: "Ball" | "Jersey" | "Training" | "Photography" | "Medical"; quantity: number; notes?: string },
+  ) {
+    return apiRequest<{ item: { id: string; item: string; type: string; quantity: number; notes: string } }>(
+      `/clubs/${clubId}/inventory`,
+      { token, body },
+    );
+  },
   updateClub(
     token: string,
     clubId: string,

@@ -115,6 +115,10 @@ export function notifyTransactionAdded() {
   show("Transaction added", { variant: "success" });
 }
 
+export function notifyEquipmentAdded() {
+  show("Equipment added", { variant: "success" });
+}
+
 export function notifyImported(kind: "Roster" | "Event" | "Finance", onView: () => void) {
   show(`${kind} data uploaded successfully. Click to view.`, {
     variant: "success",

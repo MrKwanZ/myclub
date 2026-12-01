@@ -8,6 +8,7 @@ import { useSession } from "@/lib/session";
 import { managesClub, roleLabel, userInitials } from "@myclub/shared";
 import {
   ArrowRightFromSquare,
+  Box,
   Calendar,
   ChartColumnStacked,
   CircleDollar,
@@ -26,6 +27,7 @@ const managerLinks = [
   { href: "/calendar", label: "Matches", icon: Calendar },
   { href: "/lineup", label: "Lineup", icon: ChartColumnStacked },
   { href: "/finance", label: "Finance", icon: CircleDollar },
+  { href: "/inventory", label: "Inventory", icon: Box },
 ] as const;
 
 const playerLinks = [

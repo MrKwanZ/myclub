@@ -56,6 +56,15 @@ test.describe("Manager Calendar, Matches & Attendance", () => {
     await expect(modal).toBeHidden();
     await expect(page.getByText("Friday Fitness")).toBeVisible();
 
+    const created = page.locator("article").filter({ hasText: "Friday Fitness" });
+    await created.getByRole("button", { name: "Edit" }).click();
+    const editEvent = page.getByRole("dialog");
+    await expect(editEvent.locator('input[type="time"]')).toHaveCount(0);
+    await expect(editEvent.getByRole("spinbutton", { name: "19 Time" })).toBeVisible();
+    await expect(editEvent.getByRole("spinbutton", { name: "00 Time" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(editEvent).toBeHidden();
+
     // 2. Matches: record score for past match -> win; future match scores disabled
     await page.goto("/matches");
     await expect(page.getByRole("textbox", { name: "Opponent" }).first()).toHaveValue("United FC");

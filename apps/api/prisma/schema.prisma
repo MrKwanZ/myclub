@@ -29,6 +29,7 @@ model Club {
   statusNotices  StatusNotice[]
   notifications  Notification[]
   announcements  Announcement[]
+  inventoryItems InventoryItem[]
 }
 
 model User {
@@ -228,6 +229,21 @@ model Transaction {
   club      Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
 
   @@index([clubId, date])
+}
+
+model InventoryItem {
+  id        String   @id @default(cuid())
+  clubId    String
+  item      String
+  /// Ball | Jersey | Training | Photography | Medical
+  type      String
+  quantity  Int
+  notes     String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  club      Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
+  @@index([clubId, createdAt])
 }
 
 /// No v1 screen. A photo belongs to a club, and optionally to one event.

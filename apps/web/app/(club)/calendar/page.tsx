@@ -865,24 +865,31 @@ function DayEvent({
                   <Input />
                   <FieldError>{fieldErrors.name}</FieldError>
                 </TextField>
-                <TextField
-                  className="wide"
-                  name="startTime"
-                  type="time"
+                <TimeField
+                  className="event-when wide"
+                  granularity="minute"
+                  hourCycle={24}
                   isInvalid={Boolean(fieldErrors.startTime)}
-                  value={startTime}
+                  name="startTime"
+                  value={timeValue(startTime.slice(0, 5))}
                   onChange={(value) => {
-                    setStartTime(value);
+                    const nextTime = value ? value.toString().slice(0, 5) : "";
+                    setStartTime(nextTime);
                     if (fieldErrors.startTime) {
-                      updateEditFieldError("startTime", validateEditField("startTime", { startTime: value }));
+                      updateEditFieldError("startTime", validateEditField("startTime", { startTime: nextTime }));
                     }
                   }}
                   onBlur={() => updateEditFieldError("startTime", validateEditField("startTime"))}
                 >
                   <Label>Time</Label>
-                  <Input />
+                  <TimeField.Group fullWidth>
+                    <TimeField.Input>{(segment) => <TimeField.Segment segment={segment} />}</TimeField.Input>
+                    <TimeField.Suffix>
+                      <Icon data={Clock} size={16} />
+                    </TimeField.Suffix>
+                  </TimeField.Group>
                   <FieldError>{fieldErrors.startTime}</FieldError>
-                </TextField>
+                </TimeField>
                 <TextField
                   className="wide"
                   name="location"

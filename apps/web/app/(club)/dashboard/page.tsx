@@ -4,7 +4,7 @@ import { AnnouncementModal } from "@/components/AnnouncementModal";
 import { NotificationCentre } from "@/components/NotificationCentre";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import { dashboardGreeting, formatEventWhen, injuryUpdateLabel, managesClub, scoreResultClass, type Dashboard } from "@myclub/shared";
+import { dashboardGreeting, formatEventWhen, formatUsdInteger, injuryUpdateLabel, managesClub, scoreResultClass, type Dashboard } from "@myclub/shared";
 import { Plus } from "@gravity-ui/icons";
 import { Icon } from "@gravity-ui/uikit";
 import { Button, Card, Tabs } from "@heroui/react";
@@ -196,7 +196,7 @@ export default function DashboardPage() {
                 <Card.Title>Account balance</Card.Title>
               </Card.Header>
               <Card.Content>
-                <p className="dash-figure">{data ? data.balance : "–"}</p>
+                <p className="dash-figure">{data ? (formatUsdInteger(data.balance) ?? "–") : "–"}</p>
               </Card.Content>
             </Card>
             <Card>
@@ -205,7 +205,7 @@ export default function DashboardPage() {
               </Card.Header>
               <Card.Content>
                 <p className="dash-figure money-in">
-                  {data ? data.income : "–"}
+                  {data ? (formatUsdInteger(data.income) ?? "–") : "–"}
                 </p>
               </Card.Content>
             </Card>
@@ -215,7 +215,7 @@ export default function DashboardPage() {
               </Card.Header>
               <Card.Content>
                 <p className="dash-figure money-out">
-                  {data ? data.expense : "–"}
+                  {data ? (formatUsdInteger(data.expense) ?? "–") : "–"}
                 </p>
               </Card.Content>
             </Card>

@@ -20,6 +20,8 @@ import type {
   StatusNotice,
   Transaction,
   TransactionWrite,
+  InventoryItem,
+  InventoryWrite,
 } from "@myclub/shared";
 
 const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
@@ -260,6 +262,29 @@ export const api = {
   },
   deleteTransaction(token: string, clubId: string, transactionId: string) {
     return request<{ ok: true; balance: string }>(`/clubs/${clubId}/transactions/${transactionId}`, {
+      method: "DELETE",
+      token,
+    });
+  },
+  inventory(token: string, clubId: string) {
+    return request<{ items: InventoryItem[] }>(`/clubs/${clubId}/inventory`, { token });
+  },
+  createInventoryItem(token: string, clubId: string, body: InventoryWrite) {
+    return request<{ item: InventoryItem }>(`/clubs/${clubId}/inventory`, {
+      method: "POST",
+      token,
+      body,
+    });
+  },
+  updateInventoryItem(token: string, clubId: string, itemId: string, body: InventoryWrite) {
+    return request<{ item: InventoryItem }>(`/clubs/${clubId}/inventory/${itemId}`, {
+      method: "PATCH",
+      token,
+      body,
+    });
+  },
+  deleteInventoryItem(token: string, clubId: string, itemId: string) {
+    return request<{ ok: true }>(`/clubs/${clubId}/inventory/${itemId}`, {
       method: "DELETE",
       token,
     });

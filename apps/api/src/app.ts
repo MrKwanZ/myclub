@@ -36,6 +36,9 @@ import {
   shouldWarnAttendance,
   statusNoticeReadSchema,
   transactionWriteSchema,
+  inventoryWriteSchema,
+  type InventoryItem,
+  type InventoryType,
   type PlayerStatus,
 } from "@myclub/shared";
 import { Prisma } from "@prisma/client";
@@ -1372,6 +1375,87 @@ app.delete("/clubs/:clubId/transactions/:transactionId", async (c) => {
   if (!existing) throw new HttpError(404, "Transaction not found.");
   await prisma.transaction.delete({ where: { id: existing.id } });
   return c.json({ ok: true, balance: await clubBalance(clubId) });
+});
+
+function inventoryDto(row: {
+  id: string;
+  item: string;
+  type: string;
+  quantity: number;
+  notes: string;
+}): InventoryItem {
+  return {
+    id: row.id,
+    item: row.item,
+    type: row.type as InventoryType,
+    quantity: row.quantity,
+    notes: row.notes,
+  };
+}
+
+app.get("/clubs/:clubId/inventory", async (c) => {
+  const user = await authenticate(c);
+  const clubId = c.req.param("clubId");
+  const membership = await requireClub(user.id, clubId);
+  assertManager(membership.role);
+  const rows = await prisma.inventoryItem.findMany({
+    where: { clubId },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  });
+  return c.json({ items: rows.map(inventoryDto) });
+});
+
+app.post("/clubs/:clubId/inventory", async (c) => {
+  const user = await authenticate(c);
+  const clubId = c.req.param("clubId");
+  const membership = await requireClub(user.id, clubId);
+  assertManager(membership.role);
+  const body = parseBody(inventoryWriteSchema, await readJson(c));
+  const row = await prisma.inventoryItem.create({
+    data: {
+      clubId,
+      item: body.item,
+      type: body.type,
+      quantity: body.quantity,
+      notes: body.notes,
+    },
+  });
+  return c.json({ item: inventoryDto(row) }, 201);
+});
+
+app.patch("/clubs/:clubId/inventory/:itemId", async (c) => {
+  const user = await authenticate(c);
+  const clubId = c.req.param("clubId");
+  const membership = await requireClub(user.id, clubId);
+  assertManager(membership.role);
+  const existing = await prisma.inventoryItem.findFirst({
+    where: { id: c.req.param("itemId"), clubId },
+  });
+  if (!existing) throw new HttpError(404, "Equipment not found.");
+  const body = parseBody(inventoryWriteSchema, await readJson(c));
+  const row = await prisma.inventoryItem.update({
+    where: { id: existing.id },
+    data: {
+      item: body.item,
+      type: body.type,
+      quantity: body.quantity,
+      notes: body.notes,
+    },
+  });
+  return c.json({ item: inventoryDto(row) });
+});
+
+app.delete("/clubs/:clubId/inventory/:itemId", async (c) => {
+  const user = await authenticate(c);
+  const clubId = c.req.param("clubId");
+  const membership = await requireClub(user.id, clubId);
+  assertManager(membership.role);
+  const existing = await prisma.inventoryItem.findFirst({
+    where: { id: c.req.param("itemId"), clubId },
+  });
+  if (!existing) throw new HttpError(404, "Equipment not found.");
+  await prisma.inventoryItem.delete({ where: { id: existing.id } });
+  return c.json({ ok: true });
 });
 
 function adminUserRows(

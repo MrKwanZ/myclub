@@ -41,8 +41,8 @@ test.describe("Manager Dashboard", () => {
 
     // Finance tab
     await page.getByRole("tab", { name: "Finance" }).click();
-    await expect(page.getByText("380.00")).toBeVisible();
-    await expect(page.getByText("500.00")).toBeVisible();
-    await expect(page.getByText("120.00")).toBeVisible();
+    await expect(page.getByText("$380")).toBeVisible();
+    await expect(page.getByText("$500")).toBeVisible();
+    await expect(page.getByText("$120")).toBeVisible();
   });
 });
