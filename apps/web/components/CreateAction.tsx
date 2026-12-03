@@ -29,7 +29,7 @@ export function CreateAction({
           className="create-fab"
           isDisabled={isDisabled}
           isIconOnly
-          variant="primary"
+          variant="secondary"
           onPress={onPress}
         >
           <ActionIcon size={20} />
@@ -40,7 +40,7 @@ export function CreateAction({
   }
 
   return (
-    <Button isDisabled={isDisabled} variant="primary" onPress={onPress}>
+    <Button isDisabled={isDisabled} variant="secondary" onPress={onPress}>
       <Plus size={16} />
       {label}
     </Button>

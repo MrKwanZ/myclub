@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { validateIntInput } from "@/lib/fieldValidation";
 import { notifyDanger, notifySaved } from "@/lib/notify";
 import { useSession } from "@/lib/session";
-import { eventPatchSchema, formatEventWhen, localISODate, managesClub, type ClubEvent } from "@myclub/shared";
+import { eventPatchSchema, formatEventWhen, localISODate, managesClub, type ClubEvent, scoreResultClass } from "@myclub/shared";
 import { Button, FieldError, Form, Input, Label, TextField } from "@heroui/react";
 import { useCallback, useEffect, useState } from "react";
 
@@ -91,7 +91,6 @@ export default function MatchesPage() {
               <th>When</th>
               <th>Opponent</th>
               <th>Score</th>
-              <th>Result</th>
             </tr>
           </thead>
           <tbody>
@@ -107,10 +106,9 @@ export default function MatchesPage() {
                 <td>{formatEventWhen(match.date, match.startTime)}</td>
                 <td>{match.opponent}</td>
                 <td>
-                  {match.scoreFor}–{match.scoreAgainst}
-                </td>
-                <td>
-                  <span className={`pill ${match.result}`}>{match.result}</span>
+                  <span className={scoreResultClass(match.result)}>
+                    {match.scoreFor}–{match.scoreAgainst}
+                  </span>
                 </td>
               </tr>
             ))}

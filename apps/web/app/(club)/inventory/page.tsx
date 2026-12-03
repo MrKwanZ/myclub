@@ -33,7 +33,7 @@ import {
   type InventoryItem,
   type InventoryType,
 } from "@myclub/shared";
-import { Box, EllipsisVertical, Pencil, Trash2 } from "lucide-react";
+import { EllipsisVertical, Package, Pencil, Trash2 } from "lucide-react";
 import {
   Button,
   Chip,
@@ -280,7 +280,7 @@ export default function InventoryPage() {
         <div className="page-actions">
           <NotificationCentre />
           <CreateAction
-            icon={Box}
+            icon={Package}
             label="New Equipment"
             tooltip="New Equipment"
             onPress={openCreate}

@@ -42,4 +42,10 @@ test("navigation and account use the required Lucide icons", async () => {
   assert.match(shell, /label: "Inventory", icon: Package/);
   assert.match(account, /from "lucide-react"/);
   assert.match(account, /icon=\{User\} label="Personal"/);
+  const lineup = await readFile(path.join(webRoot, "components/LineupPreviewModal.tsx"), "utf8");
+  const dashboard = await readFile(path.join(webRoot, "app/(club)/dashboard/page.tsx"), "utf8");
+  const inventory = await readFile(path.join(webRoot, "app/(club)/inventory/page.tsx"), "utf8");
+  assert.match(lineup, /<RectangleCircle size=\{16\} \/>/);
+  assert.match(dashboard, /icon=\{Megaphone\}/);
+  assert.match(inventory, /icon=\{Package\}/);
 });

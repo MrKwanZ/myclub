@@ -477,7 +477,12 @@ html.dark body { background: var(--canvas-soft); color: var(--ink); }
 .finance-overview-caption { font-size: 13px; }
 .finance-bar-chart { position: relative; height: 280px; width: 100%; }
 .menu-item { display: inline-flex; align-items: center; gap: 8px; }
-.modal-form { width: min(640px, calc(100vw - 32px)); }
+.modal-form {
+  width: min(640px, calc(100vw - 32px));
+  height: auto;
+  min-height: 0;
+  max-height: calc(100dvh - 32px);
+}
 .row-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
 .admin-scroll { max-height: 320px; overflow: auto; }
 .admin-datetime { width: max-content; }
@@ -1102,16 +1107,6 @@ html.dark .chip-leisure { background: #3b2a66; color: #c4b5fd; }
     align-items: center;
   }
   .table-search { width: 30vw; max-width: 30vw; }
-  .modal-form,
-  .lineup-preview-dialog,
-  .modal__dialog {
-    width: 100%;
-    max-width: none;
-    height: 100%;
-    min-height: 100%;
-    margin: 0;
-    border-radius: 0;
-  }
   .notification-sheet-layer {
     position: fixed;
     inset: 0;

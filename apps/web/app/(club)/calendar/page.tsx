@@ -25,6 +25,7 @@ import {
   formatLongDate,
   localISODate,
   managesClub,
+  scoreResultClass,
   type ClubEvent,
   type EventType,
 } from "@myclub/shared";
@@ -265,7 +266,7 @@ function ManagerCalendar() {
       </div>
       <Modal.Backdrop isOpen={eventOpen} onOpenChange={setEventOpen}>
         <ResponsiveModalContainer>
-          <Modal.Dialog>
+          <Modal.Dialog className="modal-form">
             <Modal.CloseTrigger />
             <Modal.Header>
               <Modal.Heading>Add Event</Modal.Heading>
@@ -715,10 +716,14 @@ function DayEvent({
   const [location, setLocation] = useState(event.location);
   const [notes, setNotes] = useState(event.notes);
   const [opponent, setOpponent] = useState(event.opponent ?? "");
+  const [scoreFor, setScoreFor] = useState(event.scoreFor != null ? String(event.scoreFor) : "");
+  const [scoreAgainst, setScoreAgainst] = useState(event.scoreAgainst != null ? String(event.scoreAgainst) : "");
   const [fieldErrors, setFieldErrors] = useState<
-    Partial<Record<"name" | "startTime" | "location" | "opponent" | "notes", string>>
+    Partial<Record<"name" | "startTime" | "location" | "opponent" | "scoreFor" | "scoreAgainst" | "notes", string>>
   >({});
   const [pending, setPending] = useState(false);
+  const isMatch = event.type === "match";
+  const scoresClosed = isMatch && event.date > localISODate();
 
   useEffect(() => {
     setName(event.name);
@@ -726,20 +731,38 @@ function DayEvent({
     setLocation(event.location);
     setNotes(event.notes);
     setOpponent(event.opponent ?? "");
+    setScoreFor(event.scoreFor != null ? String(event.scoreFor) : "");
+    setScoreAgainst(event.scoreAgainst != null ? String(event.scoreAgainst) : "");
     setFieldErrors({});
   }, [event]);
 
-  type EditFieldKey = "name" | "startTime" | "location" | "opponent" | "notes";
+  type EditFieldKey = "name" | "startTime" | "location" | "opponent" | "scoreFor" | "scoreAgainst" | "notes";
 
   function validateEditField(
     field: EditFieldKey,
-    overrides?: Partial<{ name: string; startTime: string; location: string; opponent: string; notes: string }>,
+    overrides?: Partial<{
+      name: string;
+      startTime: string;
+      location: string;
+      opponent: string;
+      scoreFor: string;
+      scoreAgainst: string;
+      notes: string;
+    }>,
   ): string | null {
     const nextName = overrides?.name ?? name;
     const nextTime = overrides?.startTime ?? startTime;
     const nextLocation = overrides?.location ?? location;
     const nextOpponent = overrides?.opponent ?? opponent;
+    const nextScoreFor = overrides?.scoreFor ?? scoreFor;
+    const nextScoreAgainst = overrides?.scoreAgainst ?? scoreAgainst;
     const nextNotes = overrides?.notes ?? notes;
+    const scoreRules = {
+      min: 0,
+      max: 99,
+      rangeMessage: "Score must be from 0 to 99.",
+      intMessage: "Score must be a whole number.",
+    };
 
     switch (field) {
       case "name":
@@ -752,6 +775,12 @@ function DayEvent({
         if (event.type === "match" && !nextOpponent.trim()) return "Opponent is required.";
         if (event.type !== "match" && event.type !== "friendly") return null;
         return nextOpponent.trim().length > 120 ? "Opponent is too long." : null;
+      case "scoreFor":
+        if (!isMatch || scoresClosed) return null;
+        return validateIntInput(nextScoreFor, scoreRules);
+      case "scoreAgainst":
+        if (!isMatch || scoresClosed) return null;
+        return validateIntInput(nextScoreAgainst, scoreRules);
       case "notes":
         return validateWithSchema(eventWriteSchema.shape.notes, nextNotes);
     }
@@ -773,9 +802,14 @@ function DayEvent({
     formEvent.preventDefault();
     if (!session.token || !session.clubId) return;
     const nextErrors: Partial<Record<EditFieldKey, string>> = {};
-    for (const key of ["name", "startTime", "location", "opponent", "notes"] as EditFieldKey[]) {
+    for (const key of ["name", "startTime", "location", "opponent", "scoreFor", "scoreAgainst", "notes"] as EditFieldKey[]) {
       const msg = validateEditField(key);
       if (msg) nextErrors[key] = msg;
+    }
+    const scoreMismatch = isMatch && !scoresClosed && (scoreFor.trim() === "") !== (scoreAgainst.trim() === "");
+    if (scoreMismatch) {
+      if (scoreFor.trim() === "" && !nextErrors.scoreFor) nextErrors.scoreFor = "Enter both scores.";
+      if (scoreAgainst.trim() === "" && !nextErrors.scoreAgainst) nextErrors.scoreAgainst = "Enter both scores.";
     }
     setFieldErrors(nextErrors);
     if (!name.trim()) {
@@ -794,12 +828,22 @@ function DayEvent({
       onError("Opponent is required.");
       return;
     }
+    if (scoreMismatch) {
+      onError("Enter both scores.");
+      return;
+    }
     const parsed = eventPatchSchema.safeParse({
       name,
       startTime: startTime.slice(0, 5),
       location,
       notes,
       ...(event.type === "match" || event.type === "friendly" ? { opponent } : {}),
+      ...(isMatch && !scoresClosed
+        ? {
+            scoreFor: scoreFor.trim() !== "" ? Number(scoreFor) : null,
+            scoreAgainst: scoreAgainst.trim() !== "" ? Number(scoreAgainst) : null,
+          }
+        : {}),
     });
     if (!parsed.success) {
       onError(parsed.error.issues[0]?.message ?? "Check the session.");
@@ -835,8 +879,10 @@ function DayEvent({
           {withOpponent && event.opponent ? <p>{event.opponent}</p> : null}
           <p className="muted">{event.location || "No location"}</p>
           {event.result ? (
-            <p className="muted">
-              {event.scoreFor}–{event.scoreAgainst} {event.result}
+            <p>
+              <span className={scoreResultClass(event.result)}>
+                {event.scoreFor}–{event.scoreAgainst}
+              </span>
             </p>
           ) : null}
         </div>
@@ -855,7 +901,7 @@ function DayEvent({
         }}
       >
         <ResponsiveModalContainer>
-          <Modal.Dialog>
+          <Modal.Dialog className="modal-form">
             <Modal.CloseTrigger />
             <Modal.Header>
               <Modal.Heading>Edit Event</Modal.Heading>
@@ -937,6 +983,49 @@ function DayEvent({
                     <Input />
                     <FieldError>{fieldErrors.opponent}</FieldError>
                   </TextField>
+                ) : null}
+                {isMatch ? (
+                  <>
+                    <TextField
+                      name="scoreFor"
+                      type="number"
+                      isInvalid={Boolean(fieldErrors.scoreFor)}
+                      isDisabled={scoresClosed}
+                      value={scoreFor}
+                      onChange={(value) => {
+                        setScoreFor(value);
+                        if (fieldErrors.scoreFor) {
+                          updateEditFieldError("scoreFor", validateEditField("scoreFor", { scoreFor: value }));
+                        }
+                      }}
+                      onBlur={() => updateEditFieldError("scoreFor", validateEditField("scoreFor"))}
+                    >
+                      <Label>Our score</Label>
+                      <Input min={0} />
+                      <FieldError>{fieldErrors.scoreFor}</FieldError>
+                    </TextField>
+                    <TextField
+                      name="scoreAgainst"
+                      type="number"
+                      isInvalid={Boolean(fieldErrors.scoreAgainst)}
+                      isDisabled={scoresClosed}
+                      value={scoreAgainst}
+                      onChange={(value) => {
+                        setScoreAgainst(value);
+                        if (fieldErrors.scoreAgainst) {
+                          updateEditFieldError(
+                            "scoreAgainst",
+                            validateEditField("scoreAgainst", { scoreAgainst: value }),
+                          );
+                        }
+                      }}
+                      onBlur={() => updateEditFieldError("scoreAgainst", validateEditField("scoreAgainst"))}
+                    >
+                      <Label>Their score</Label>
+                      <Input min={0} />
+                      <FieldError>{fieldErrors.scoreAgainst}</FieldError>
+                    </TextField>
+                  </>
                 ) : null}
                 <TextField
                   className="wide"

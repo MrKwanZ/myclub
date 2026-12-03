@@ -8,6 +8,7 @@ import {
   formatEventCardDate,
   formatLongDate,
   isWithinHoursOfStart,
+  scoreResultClass,
   type ClubEvent,
 } from "@myclub/shared";
 import { Button, Card, Chip, Dropdown, Label } from "@heroui/react";
@@ -131,8 +132,10 @@ export function PlayerEvent({
         {event.opponent ? <p>{eventSummary(event)}</p> : null}
         {event.notes ? <p>{event.notes}</p> : null}
         {event.result ? (
-          <p className="muted">
-            {event.scoreFor}–{event.scoreAgainst} · {event.result}
+          <p>
+            <span className={scoreResultClass(event.result)}>
+              {event.scoreFor}–{event.scoreAgainst}
+            </span>
           </p>
         ) : null}
         <div className="event-card-row">

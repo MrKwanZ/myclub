@@ -29,8 +29,8 @@ export function SettingsImportModal({
 
   return (
     <Modal.Backdrop isOpen={parsed !== null} onOpenChange={(open) => { if (!open && !pending) onCancel(); }}>
-      <ResponsiveModalContainer size="cover">
-        <Modal.Dialog>
+      <ResponsiveModalContainer>
+        <Modal.Dialog className="modal-form">
           <Modal.CloseTrigger />
           <Modal.Header>
             <Modal.Heading>{title}</Modal.Heading>

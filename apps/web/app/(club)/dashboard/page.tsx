@@ -27,7 +27,7 @@ import {
   type RosterFilters,
   type Transaction,
 } from "@myclub/shared";
-import { Info } from "lucide-react";
+import { Megaphone } from "lucide-react";
 import { Card, Chip, Link, Table } from "@heroui/react";
 import {
   ArcElement,
@@ -132,7 +132,7 @@ export default function DashboardPage() {
           <NotificationCentre />
           {managesClub(session.role) ? (
             <CreateAction
-              icon={Info}
+              icon={Megaphone}
               label="New Announcement"
               tooltip="New Announcement"
               onPress={() => setAnnounceOpen(true)}

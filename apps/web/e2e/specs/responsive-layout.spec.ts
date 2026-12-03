@@ -34,7 +34,7 @@ test.describe("Responsive interface", () => {
     expect(detailsBox && box && detailsBox.x).toBeGreaterThanOrEqual(box.x + box.width);
   });
 
-  test("tablet and mobile use the drawer, sheet, full-screen modal, and compact actions", async ({ page }, testInfo) => {
+  test("tablet and mobile use the drawer, sheet, form-sized modal, and compact actions", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium-desktop", "Viewports are set inside this test.");
 
     for (const width of [700, 390]) {
@@ -72,6 +72,7 @@ test.describe("Responsive interface", () => {
 
       const announce = page.getByRole("button", { name: "New Announcement" });
       await expect(announce).toBeVisible();
+      await expect(announce).toHaveClass(/button--secondary/);
       const announceBox = await announce.boundingBox();
       expect(announceBox && announceBox.x > width * 0.7 && announceBox.y > 600).toBe(true);
       await announce.hover();
@@ -93,8 +94,9 @@ test.describe("Responsive interface", () => {
       const modal = page.getByRole("dialog", { name: "New Announcement" });
       await expect(modal).toBeVisible();
       const modalBox = await modal.boundingBox();
-      expect(modalBox && modalBox.width).toBeGreaterThan(width - 8);
-      expect(modalBox && modalBox.height).toBeGreaterThan(800);
+      expect(modalBox && modalBox.width).toBeLessThanOrEqual(Math.min(640, width));
+      expect(modalBox && modalBox.height).toBeLessThan(700);
+      expect(modalBox && modalBox.height).toBeGreaterThan(160);
       const overflow = await page.evaluate(() => {
         const body = getComputedStyle(document.body).overflow;
         const root = getComputedStyle(document.documentElement).overflow;

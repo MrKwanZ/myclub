@@ -2,7 +2,7 @@
 
 import { LineupPitch } from "@/components/LineupPitch";
 import { eventTypeLabel, formatEventWhen, type ClubEvent } from "@myclub/shared";
-import { ChartColumnStacked } from "lucide-react";
+import { RectangleCircle } from "lucide-react";
 import { ResponsiveModalContainer } from "@/components/ResponsiveModal";
 import { Button, Modal, Tooltip } from "@heroui/react";
 import { useState } from "react";
@@ -24,7 +24,7 @@ export function ShowLineupButton({ event }: { event: ClubEvent }) {
           variant="secondary"
           onPress={() => setOpen(true)}
         >
-          <ChartColumnStacked size={16} />
+          <RectangleCircle size={16} />
         </Button>
         <Tooltip.Content placement="top">Show lineup</Tooltip.Content>
       </Tooltip>
