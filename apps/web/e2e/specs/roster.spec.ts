@@ -41,7 +41,7 @@ test.describe("Manager Roster & Player Account Linking", () => {
     await expect(page.getByText("Seed Player 11")).toBeVisible();
 
     // Create a new player via modal
-    await page.getByRole("button", { name: "Create Player" }).click();
+    await page.getByRole("button", { name: /^(Create Player|New Player)$/ }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Name").fill("Marco Striker");
     await dialog.getByLabel("Shirt number").fill("99");

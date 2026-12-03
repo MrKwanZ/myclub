@@ -17,8 +17,7 @@ import {
   type ParsedClubCsv,
   type TransactionWrite,
 } from "@myclub/shared";
-import { Xmark } from "@gravity-ui/icons";
-import { Icon } from "@gravity-ui/uikit";
+import { X } from "lucide-react";
 import {
   Breadcrumbs,
   Button,
@@ -651,7 +650,7 @@ export default function RegisterPage() {
                             variant="tertiary"
                             onPress={() => setJerseys((current) => current.filter((_, itemIndex) => itemIndex !== index))}
                           >
-                            <Icon data={Xmark} size={14} />
+                            <X size={14} />
                           </Button>
                         </div>
                       ))}

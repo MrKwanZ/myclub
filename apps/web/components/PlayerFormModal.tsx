@@ -12,6 +12,7 @@ import {
   playerWriteSchema,
   type Player,
 } from "@myclub/shared";
+import { ResponsiveModalContainer } from "@/components/ResponsiveModal";
 import { Calendar, DateField, DatePicker, DateRangePicker, FieldError, Form, Input, Label, Modal, NumberField, RangeCalendar, TextField, Button } from "@heroui/react";
 import { parseDate, type CalendarDate, type DateValue } from "@internationalized/date";
 import { useEffect, useState } from "react";
@@ -286,7 +287,7 @@ export function PlayerFormModal({
 
   return (
     <Modal.Backdrop isOpen={editor !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <Modal.Container>
+      <ResponsiveModalContainer>
         <Modal.Dialog className="modal-form">
           <Modal.CloseTrigger />
           <Modal.Header>
@@ -551,7 +552,7 @@ export function PlayerFormModal({
             </Form>
           </Modal.Body>
         </Modal.Dialog>
-      </Modal.Container>
+      </ResponsiveModalContainer>
     </Modal.Backdrop>
   );
 }

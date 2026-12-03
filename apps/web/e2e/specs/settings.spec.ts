@@ -1,4 +1,5 @@
 import { test, expect } from "../fixtures/test";
+import { ShellPage } from "../pages/ShellPage";
 import { AuthPage } from "../pages/AuthPage";
 import { TOKEN_KEY, CLUB_KEY } from "../../lib/storage";
 import { offsetDaysISO, uniqueEmail } from "../fixtures/api";
@@ -27,6 +28,8 @@ test.describe("Club settings", () => {
   test("account button shows the signed-in user and opens Account", async ({ page, api }) => {
     const mgr = await api.bootstrapManagerClub("account");
     await openAs(page, mgr.token, mgr.clubId, "/dashboard");
+    const shell = new ShellPage(page);
+    await shell.openMenu();
     const accountLink = page.getByTestId("account-link");
     await expect(accountLink).toBeVisible();
     await expect(accountLink.getByText("AM", { exact: true })).toBeVisible();
@@ -47,19 +50,27 @@ test.describe("Club settings", () => {
     const mainBox = await main.boundingBox();
     expect(surfaceBox && mainBox).toBeTruthy();
     if (surfaceBox && mainBox) {
-      expect(surfaceBox.width / mainBox.width).toBeCloseTo(0.8, 1);
+      const ratio = surfaceBox.width / mainBox.width;
+      const compact = (page.viewportSize()?.width ?? 1280) <= 768;
+      if (compact) expect(ratio).toBeGreaterThan(0.95);
+      else expect(ratio).toBeCloseTo(0.8, 1);
       expect(surfaceBox.x + surfaceBox.width / 2).toBeCloseTo(mainBox.x + mainBox.width / 2, 0);
     }
     await expect(page.getByRole("heading", { name: "settings Manager", level: 2 })).toBeVisible();
     await expect(page.locator(".settings-profile").getByText("SM", { exact: true })).toBeVisible();
 
+    const shell = new ShellPage(page);
+    await shell.openMenu();
     const accountNav = page.getByRole("navigation", { name: "Account" });
     const accountLink = accountNav.getByTestId("account-link");
     await expect(accountLink).toBeVisible();
     await expect(accountLink.getByText("SM", { exact: true })).toBeVisible();
     await expect(accountLink.getByText("settings Manager")).toBeVisible();
     await expect(accountLink.getByText("Manager", { exact: true })).toBeVisible();
+    await shell.openMenu();
     await expect(accountNav.getByRole("button", { name: "Sign Out" })).toBeVisible();
+    const closeMenu = page.getByRole("button", { name: "Close menu" });
+    if (await closeMenu.isVisible()) await closeMenu.click();
 
     await page.getByRole("button", { name: "Club" }).click();
     const club = page.getByTestId("settings-club");

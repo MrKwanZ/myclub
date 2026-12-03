@@ -11,7 +11,8 @@ test.describe("Super admin role", () => {
     await auth.gotoLogin();
     await auth.login(SEED.admin.email, SEED.admin.password);
     await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.getByRole("heading", { name: /Administrator/ })).toBeVisible();
+    await shell.expectGreeting(/Administrator/);
+    await shell.openMenu();
 
     const accountNav = page.getByRole("navigation", { name: "Account" });
     const buttons = accountNav.getByRole("button");
@@ -23,7 +24,8 @@ test.describe("Super admin role", () => {
     await expect(page.getByTestId("club-switcher")).toBeVisible();
     await shell.switchClub(SEED.manager.clubName);
     await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.getByRole("heading", { name: /Administrator/ })).toBeVisible();
+    await shell.expectGreeting(/Administrator/);
+    await shell.openMenu();
     await expect(shell.navLink("Roster")).toBeVisible();
     await expect(page.getByTestId("admin-panel-link")).toBeVisible();
   });
@@ -62,6 +64,8 @@ test.describe("Admin panel", () => {
     const auth = new AuthPage(page);
     await auth.gotoLogin();
     await auth.login(SEED.admin.email, SEED.admin.password);
+    const shell = new ShellPage(page);
+    await shell.openMenu();
     await page.getByTestId("admin-panel-link").click();
     await expect(page.getByRole("heading", { name: "Admin Panel" })).toBeVisible();
     await expect(page.getByRole("tab", { name: "User" })).toBeVisible();
@@ -116,6 +120,8 @@ test.describe("Admin panel", () => {
     const auth = new AuthPage(page);
     await auth.gotoLogin();
     await auth.login(SEED.admin.email, SEED.admin.password);
+    const shell = new ShellPage(page);
+    await shell.openMenu();
     await page.getByTestId("admin-panel-link").click();
     await page.getByRole("tab", { name: "Club" }).click();
 

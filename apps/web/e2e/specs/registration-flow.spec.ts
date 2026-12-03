@@ -1,5 +1,6 @@
 import { expect, test } from "../fixtures/test";
 import { uniqueEmail } from "../fixtures/api";
+import { ShellPage } from "../pages/ShellPage";
 
 test.describe("Registration flow", () => {
   test("breadcrumb, confirm, and complete follow the four registration steps", async ({ page }) => {
@@ -72,6 +73,7 @@ test.describe("Registration flow", () => {
     await expect(crumb("Confirm")).not.toHaveAttribute("aria-disabled", "true");
     await page.getByRole("link", { name: "Start managing your club" }).click();
     await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening), Casey Manager/ })).toBeVisible();
+    const shell = new ShellPage(page);
+    await shell.expectGreeting(/Good (morning|afternoon|evening), Casey Manager/);
   });
 });

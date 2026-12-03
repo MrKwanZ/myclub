@@ -24,7 +24,7 @@ test.describe("Role guards, multi-club switching, and theme", () => {
     test("theme toggle persists dark class on html", async ({ page }) => {
       const shell = new ShellPage(page);
       await page.goto("/dashboard");
-      await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening), Alex Manager/ })).toBeVisible();
+      await shell.expectGreeting(/Good (morning|afternoon|evening), Alex Manager/);
       await expect(page.getByTestId("theme-toggle")).toHaveCount(0);
 
       await page.goto("/account");
@@ -56,18 +56,21 @@ test.describe("Role guards, multi-club switching, and theme", () => {
     test("switching clubs changes role, sidebar nav, and scoped data", async ({ page }) => {
       const shell = new ShellPage(page);
       await page.goto("/dashboard");
-      await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening), Jordan Dual/ })).toBeVisible();
+      await shell.expectGreeting(/Good (morning|afternoon|evening), Jordan Dual/);
+      await shell.openMenu();
       await expect(shell.navLink("Roster")).toBeVisible();
 
       // Switch to Beta Played United where user is a player
       await shell.switchClub(SEED.multi.playedClubName);
       await expect(page).toHaveURL(/\/play/);
+      await shell.openMenu();
       await expect(shell.navLink("Dashboard")).toBeVisible();
       await expect(page.getByText("Beta Midweek Training")).toBeVisible();
 
       // Switch back to Alpha Managed FC where user is manager
       await shell.switchClub(SEED.multi.managedClubName);
       await expect(page).toHaveURL(/\/dashboard/);
+      await shell.openMenu();
       await expect(shell.navLink("Roster")).toBeVisible();
     });
   });

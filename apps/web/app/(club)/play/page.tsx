@@ -119,7 +119,7 @@ function PlayerDashboard() {
     <div className="dash">
       <div className="page-heading">
         <div className="page-title">
-          <h1>{dashboardGreeting(session.user?.name ?? "")}</h1>
+          <h1 className="dash-greeting">{dashboardGreeting(session.user?.name ?? "")}</h1>
         </div>
         <NotificationCentre />
       </div>

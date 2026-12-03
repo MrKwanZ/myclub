@@ -1,5 +1,6 @@
 "use client";
 
+import { CreateAction } from "@/components/CreateAction";
 import { NotificationCentre } from "@/components/NotificationCentre";
 import { TableSkeleton } from "@/components/PageSkeletons";
 import { PlayerFormModal } from "@/components/PlayerFormModal";
@@ -21,9 +22,8 @@ import {
   type Player,
   type RosterFilters,
 } from "@myclub/shared";
-import { Plus } from "@gravity-ui/icons";
-import { Icon } from "@gravity-ui/uikit";
-import { Button, Chip, Link, Spinner, Table } from "@heroui/react";
+import { User } from "lucide-react";
+import { Chip, Link, Spinner, Table } from "@heroui/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 const emptyRosterFilters: RosterFilters = {
@@ -86,10 +86,12 @@ export default function RosterPage() {
         </div>
         <div className="page-actions">
           <NotificationCentre />
-          <Button variant="primary" onPress={() => setCreating(true)}>
-            <Icon data={Plus} size={16} />
-            Create Player
-          </Button>
+          <CreateAction
+            icon={User}
+            label="Create Player"
+            tooltip="New Player"
+            onPress={() => setCreating(true)}
+          />
         </div>
       </div>
       {error ? <p className="banner">{error}</p> : null}

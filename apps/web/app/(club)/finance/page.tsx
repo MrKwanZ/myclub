@@ -1,6 +1,8 @@
 "use client";
 
 import { ChoiceMenu } from "@/components/ChoiceMenu";
+import { ResponsiveModalContainer } from "@/components/ResponsiveModal";
+import { CreateAction } from "@/components/CreateAction";
 import { NotificationCentre } from "@/components/NotificationCentre";
 import { FinanceOverviewSkeleton, TableSkeleton } from "@/components/PageSkeletons";
 import {
@@ -34,8 +36,7 @@ import {
   type FinanceFilters,
   type Transaction,
 } from "@myclub/shared";
-import { EllipsisVertical, Pencil, Plus, TrashBin } from "@gravity-ui/icons";
-import { Icon } from "@gravity-ui/uikit";
+import { CircleDollarSign, EllipsisVertical, Pencil, Trash2 } from "lucide-react";
 import {
   Button,
   Calendar,
@@ -310,10 +311,12 @@ export default function FinancePage() {
         </div>
         <div className="page-actions">
           <NotificationCentre />
-          <Button variant="primary" onPress={openCreate}>
-            <Icon data={Plus} size={16} />
-            Create Transaction
-          </Button>
+          <CreateAction
+            icon={CircleDollarSign}
+            label="Create Transaction"
+            tooltip="New Transaction"
+            onPress={openCreate}
+          />
         </div>
       </div>
       {balance == null && !error ? (
@@ -461,7 +464,7 @@ export default function FinancePage() {
                         <div className="row-actions">
                           <Dropdown>
                             <Button isIconOnly aria-label={`Actions for ${row.item}`} size="sm" variant="secondary">
-                              <Icon data={EllipsisVertical} size={16} />
+                              <EllipsisVertical size={16} />
                             </Button>
                             <Dropdown.Popover>
                               <Dropdown.Menu
@@ -474,7 +477,7 @@ export default function FinancePage() {
                                 <Dropdown.Item id="edit" textValue="Edit">
                                   <Label>
                                     <span className="menu-item">
-                                      <Icon data={Pencil} size={16} />
+                                      <Pencil size={16} />
                                       Edit
                                     </span>
                                   </Label>
@@ -482,7 +485,7 @@ export default function FinancePage() {
                                 <Dropdown.Item id="delete" textValue="Delete" variant="danger">
                                   <Label>
                                     <span className="menu-item">
-                                      <Icon data={TrashBin} size={16} />
+                                      <Trash2 size={16} />
                                       Delete
                                     </span>
                                   </Label>
@@ -508,7 +511,7 @@ export default function FinancePage() {
         </Table>
       )}
       <Modal.Backdrop isOpen={editor !== null} onOpenChange={(open) => { if (!open) setEditor(null); }}>
-        <Modal.Container>
+        <ResponsiveModalContainer>
           <Modal.Dialog className="modal-form">
             <Modal.CloseTrigger />
             <Modal.Header>
@@ -638,10 +641,10 @@ export default function FinancePage() {
               </Form>
             </Modal.Body>
           </Modal.Dialog>
-        </Modal.Container>
+        </ResponsiveModalContainer>
       </Modal.Backdrop>
       <Modal.Backdrop isOpen={deleting !== null} onOpenChange={(open) => { if (!open) setDeleting(null); }}>
-        <Modal.Container>
+        <ResponsiveModalContainer>
           <Modal.Dialog>
             <Modal.CloseTrigger />
             <Modal.Header>
@@ -659,7 +662,7 @@ export default function FinancePage() {
               </Button>
             </Modal.Footer>
           </Modal.Dialog>
-        </Modal.Container>
+        </ResponsiveModalContainer>
       </Modal.Backdrop>
     </>
   );

@@ -38,7 +38,8 @@ test.describe("Public landing, registration, login, and sign out", () => {
     });
 
     await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening), Riley Manager/ })).toBeVisible();
+    const shell = new ShellPage(page);
+    await shell.expectGreeting(/Good (morning|afternoon|evening), Riley Manager/);
   });
 
   test("invalid login shows error; valid manager and player logins route to role home and sign out clears storage", async ({

@@ -1,6 +1,7 @@
 "use client";
 
 import { AnnouncementModal } from "@/components/AnnouncementModal";
+import { CreateAction } from "@/components/CreateAction";
 import { NotificationCentre } from "@/components/NotificationCentre";
 import { DashboardSkeleton } from "@/components/PageSkeletons";
 import { onTableSort, SortableColumn } from "@/components/TableControls";
@@ -26,9 +27,8 @@ import {
   type RosterFilters,
   type Transaction,
 } from "@myclub/shared";
-import { Plus } from "@gravity-ui/icons";
-import { Icon } from "@gravity-ui/uikit";
-import { Button, Card, Chip, Link, Table } from "@heroui/react";
+import { Info } from "lucide-react";
+import { Card, Chip, Link, Table } from "@heroui/react";
 import {
   ArcElement,
   BarElement,
@@ -126,15 +126,17 @@ export default function DashboardPage() {
     <div className="dash">
       <div className="page-heading">
         <div className="page-title">
-          <h1>{dashboardGreeting(session.user?.name ?? "")}</h1>
+          <h1 className="dash-greeting">{dashboardGreeting(session.user?.name ?? "")}</h1>
         </div>
         <div className="page-actions">
           <NotificationCentre />
           {managesClub(session.role) ? (
-            <Button variant="primary" onPress={() => setAnnounceOpen(true)}>
-              <Icon data={Plus} size={16} />
-              New Announcement
-            </Button>
+            <CreateAction
+              icon={Info}
+              label="New Announcement"
+              tooltip="New Announcement"
+              onPress={() => setAnnounceOpen(true)}
+            />
           ) : null}
         </div>
       </div>

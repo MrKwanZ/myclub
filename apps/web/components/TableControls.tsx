@@ -13,8 +13,8 @@ import {
   type InventoryRow,
   type RosterFilters,
 } from "@myclub/shared";
-import { Sliders } from "@gravity-ui/icons";
-import { Icon } from "@gravity-ui/uikit";
+import { SlidersHorizontal } from "lucide-react";
+import { useCompactLayout } from "@/lib/useCompactLayout";
 import {
   Button,
   DateField,
@@ -30,6 +30,7 @@ import {
   Tag,
   TagGroup,
   TextField,
+  Tooltip,
 } from "@heroui/react";
 import { parseDate, type DateValue } from "@internationalized/date";
 import type { Key } from "react";
@@ -106,12 +107,23 @@ export function TableToolbar({
 }
 
 function FilterButton({ children }: { children: React.ReactNode }) {
+  const compact = useCompactLayout();
+  const trigger = (
+    <Button aria-label="Filter" className="table-filter" isIconOnly={compact} variant="tertiary">
+      <SlidersHorizontal size={16} />
+      {compact ? null : "Filter"}
+    </Button>
+  );
   return (
     <Popover>
-      <Button variant="tertiary">
-        <Icon data={Sliders} size={16} />
-        Filter
-      </Button>
+      {compact ? (
+        <Tooltip delay={0}>
+          {trigger}
+          <Tooltip.Content>Filter</Tooltip.Content>
+        </Tooltip>
+      ) : (
+        trigger
+      )}
       <Popover.Content className="table-filter-popover" placement="bottom start">
         <Popover.Dialog>
           <Popover.Heading>Filter</Popover.Heading>

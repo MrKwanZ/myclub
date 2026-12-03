@@ -1,6 +1,7 @@
 "use client";
 
 import { ChoiceMenu } from "@/components/ChoiceMenu";
+import { ResponsiveModalContainer } from "@/components/ResponsiveModal";
 import { NotificationCentre } from "@/components/NotificationCentre";
 import { TableSkeleton } from "@/components/PageSkeletons";
 import { api } from "@/lib/api";
@@ -18,8 +19,7 @@ import {
   type AdminClubRow,
   type AdminUserRow,
 } from "@myclub/shared";
-import { EllipsisVertical, Pencil, TrashBin } from "@gravity-ui/icons";
-import { Icon } from "@gravity-ui/uikit";
+import { EllipsisVertical, Pencil, Trash2 } from "lucide-react";
 import { parseAbsoluteToLocal } from "@internationalized/date";
 import {
   Button,
@@ -86,7 +86,7 @@ function RowActions({ label, onEdit, onDelete }: { label: string; onEdit: () => 
     <div className="row-actions">
       <Dropdown>
         <Button isIconOnly aria-label={`Actions for ${label}`} size="sm" variant="outline">
-          <Icon data={EllipsisVertical} size={16} />
+          <EllipsisVertical size={16} />
         </Button>
         <Dropdown.Popover>
           <Dropdown.Menu
@@ -99,7 +99,7 @@ function RowActions({ label, onEdit, onDelete }: { label: string; onEdit: () => 
             <Dropdown.Item id="edit" textValue="Edit">
               <Label>
                 <span className="menu-item">
-                  <Icon data={Pencil} size={16} />
+                  <Pencil size={16} />
                   Edit
                 </span>
               </Label>
@@ -107,7 +107,7 @@ function RowActions({ label, onEdit, onDelete }: { label: string; onEdit: () => 
             <Dropdown.Item id="delete" textValue="Delete" variant="danger">
               <Label>
                 <span className="menu-item">
-                  <Icon data={TrashBin} size={16} />
+                  <Trash2 size={16} />
                   Delete
                 </span>
               </Label>
@@ -445,7 +445,7 @@ export default function AdminPage() {
       )}
 
       <Modal.Backdrop isOpen={userDraft !== null} onOpenChange={(open) => { if (!open) setUserDraft(null); }}>
-        <Modal.Container>
+        <ResponsiveModalContainer>
           <Modal.Dialog className="modal-form">
             <Modal.CloseTrigger />
             <Modal.Header>
@@ -503,11 +503,11 @@ export default function AdminPage() {
               ) : null}
             </Modal.Body>
           </Modal.Dialog>
-        </Modal.Container>
+        </ResponsiveModalContainer>
       </Modal.Backdrop>
 
       <Modal.Backdrop isOpen={clubDraft !== null} onOpenChange={(open) => { if (!open) setClubDraft(null); }}>
-        <Modal.Container>
+        <ResponsiveModalContainer>
           <Modal.Dialog className="modal-form">
             <Modal.CloseTrigger />
             <Modal.Header>
@@ -536,11 +536,11 @@ export default function AdminPage() {
               ) : null}
             </Modal.Body>
           </Modal.Dialog>
-        </Modal.Container>
+        </ResponsiveModalContainer>
       </Modal.Backdrop>
 
       <Modal.Backdrop isOpen={deleting !== null} onOpenChange={(open) => { if (!open) setDeleting(null); }}>
-        <Modal.Container>
+        <ResponsiveModalContainer>
           <Modal.Dialog>
             <Modal.CloseTrigger />
             <Modal.Header>
@@ -558,7 +558,7 @@ export default function AdminPage() {
               </Button>
             </Modal.Footer>
           </Modal.Dialog>
-        </Modal.Container>
+        </ResponsiveModalContainer>
       </Modal.Backdrop>
     </>
   );

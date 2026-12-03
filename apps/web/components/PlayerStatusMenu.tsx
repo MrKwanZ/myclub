@@ -1,11 +1,11 @@
 "use client";
 
+import { ResponsiveModalContainer } from "@/components/ResponsiveModal";
 import { api } from "@/lib/api";
 import { notifyDanger, notifySaved, notifyZod } from "@/lib/notify";
 import { useSession } from "@/lib/session";
 import { playerStatusReportSchema } from "@myclub/shared";
-import { DiamondExclamation, EllipsisVertical, Plane } from "@gravity-ui/icons";
-import { Icon } from "@gravity-ui/uikit";
+import { EllipsisVertical, Plane, TriangleAlert } from "lucide-react";
 import {
   Button,
   Calendar,
@@ -149,7 +149,7 @@ export function PlayerStatusMenu() {
         <Dropdown>
           <Tooltip delay={300}>
             <Button isIconOnly aria-label="Update Status" data-testid="update-status" variant="secondary">
-              <Icon data={EllipsisVertical} size={16} />
+              <EllipsisVertical size={16} />
             </Button>
             <Tooltip.Content placement="top">Update Status</Tooltip.Content>
           </Tooltip>
@@ -161,11 +161,11 @@ export function PlayerStatusMenu() {
               }}
             >
               <Dropdown.Item id="injury" textValue="Injury Update">
-                <Icon data={DiamondExclamation} size={16} />
+                <TriangleAlert size={16} />
                 <Label>Injury Update</Label>
               </Dropdown.Item>
               <Dropdown.Item id="leave" textValue="Request on Leave">
-                <Icon data={Plane} size={16} />
+                <Plane size={16} />
                 <Label>Request on Leave</Label>
               </Dropdown.Item>
             </Dropdown.Menu>
@@ -174,7 +174,7 @@ export function PlayerStatusMenu() {
       </div>
 
       <Modal.Backdrop isOpen={mode === "injury"} onOpenChange={(open) => { if (!open) close(); }}>
-        <Modal.Container>
+        <ResponsiveModalContainer>
           <Modal.Dialog className="modal-form">
             <Modal.CloseTrigger />
             <Modal.Header>
@@ -247,11 +247,11 @@ export function PlayerStatusMenu() {
               </Form>
             </Modal.Body>
           </Modal.Dialog>
-        </Modal.Container>
+        </ResponsiveModalContainer>
       </Modal.Backdrop>
 
       <Modal.Backdrop isOpen={mode === "leave"} onOpenChange={(open) => { if (!open) close(); }}>
-        <Modal.Container>
+        <ResponsiveModalContainer>
           <Modal.Dialog className="modal-form">
             <Modal.CloseTrigger />
             <Modal.Header>
@@ -307,7 +307,7 @@ export function PlayerStatusMenu() {
               </Form>
             </Modal.Body>
           </Modal.Dialog>
-        </Modal.Container>
+        </ResponsiveModalContainer>
       </Modal.Backdrop>
     </>
   );

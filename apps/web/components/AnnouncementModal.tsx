@@ -5,6 +5,7 @@ import { validateWithSchema } from "@/lib/fieldValidation";
 import { notifyAnnouncementCreated, notifyDanger, notifyRequired, notifyZod } from "@/lib/notify";
 import { useSession } from "@/lib/session";
 import { announcementWriteSchema, managesClub } from "@myclub/shared";
+import { ResponsiveModalContainer } from "@/components/ResponsiveModal";
 import { Button, FieldError, Form, Input, Label, Modal, TextArea, TextField } from "@heroui/react";
 import { useState } from "react";
 
@@ -83,7 +84,7 @@ export function AnnouncementModal({ open, onClose }: { open: boolean; onClose: (
 
   return (
     <Modal.Backdrop isOpen={open} onOpenChange={(next) => { if (!next) close(); }}>
-      <Modal.Container>
+      <ResponsiveModalContainer>
         <Modal.Dialog className="modal-form">
           <Modal.CloseTrigger />
           <Modal.Header>
@@ -128,7 +129,7 @@ export function AnnouncementModal({ open, onClose }: { open: boolean; onClose: (
             </Form>
           </Modal.Body>
         </Modal.Dialog>
-      </Modal.Container>
+      </ResponsiveModalContainer>
     </Modal.Backdrop>
   );
 }

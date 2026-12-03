@@ -1,4 +1,5 @@
 import { test, expect } from "../fixtures/test";
+import { ShellPage } from "../pages/ShellPage";
 import { offsetDaysISO, uniqueEmail } from "../fixtures/api";
 import { CLUB_KEY, TOKEN_KEY } from "../../lib/storage";
 
@@ -10,7 +11,8 @@ test.describe("Player Flows (/play, /play/calendar, /play/attendance)", () => {
       await page.goto("/play");
       await expect(page.getByText("Evening Tactical Session")).toBeVisible();
 
-      await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening), Sam Striker/ })).toBeVisible();
+      const shell = new ShellPage(page);
+      await shell.expectGreeting(/Good (morning|afternoon|evening), Sam Striker/);
       await expect(page.getByText("Pending Reply")).toHaveCount(0);
       const replyBtn = page
         .locator(".event-card")

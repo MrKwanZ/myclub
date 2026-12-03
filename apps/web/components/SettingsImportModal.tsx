@@ -1,6 +1,7 @@
 "use client";
 
 import { csvImportBlocked, type ParsedClubCsv } from "@myclub/shared";
+import { ResponsiveModalContainer } from "@/components/ResponsiveModal";
 import { Button, Modal, Table } from "@heroui/react";
 
 const ROW_ERROR = "Fix the highlighted rows before continuing.";
@@ -28,7 +29,7 @@ export function SettingsImportModal({
 
   return (
     <Modal.Backdrop isOpen={parsed !== null} onOpenChange={(open) => { if (!open && !pending) onCancel(); }}>
-      <Modal.Container size="cover">
+      <ResponsiveModalContainer size="cover">
         <Modal.Dialog>
           <Modal.CloseTrigger />
           <Modal.Header>
@@ -94,7 +95,7 @@ export function SettingsImportModal({
             </Button>
           </Modal.Footer>
         </Modal.Dialog>
-      </Modal.Container>
+      </ResponsiveModalContainer>
     </Modal.Backdrop>
   );
 }

@@ -86,7 +86,7 @@ test.describe("Notification centre", () => {
     await centre(page).getByRole("button", { name: /Incoming Event/ }).click();
     await expect(page).toHaveURL(new RegExp(`/play/calendar\\?date=${eventDate}`));
     await expect(page.getByRole("heading", { name: formatLongDate(eventDate) })).toBeVisible();
-    await expect(page.getByText("Notify Training")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Notify Training" })).toBeVisible();
 
     await page.goto("/play");
     await page.getByRole("button", { name: "RSVP" }).first().click();
@@ -97,7 +97,7 @@ test.describe("Notification centre", () => {
     await expect(visibleToasts(page)).toHaveCount(0);
     await centre(page).getByRole("button", { name: /You replied Yes/ }).click();
     await expect(page).toHaveURL(/\/play\?tab=attendance/);
-    await expect(page.getByRole("tab", { name: "My Attendance" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("player-attendance-rate")).toBeVisible();
   });
 
   test("manager centre sits beside page actions, keeps three days, and ignores other clicks", async ({ page, api }) => {
@@ -112,11 +112,16 @@ test.describe("Notification centre", () => {
     await expect(visibleToasts(page).filter({ hasText: "Welcome" })).toHaveCount(0);
 
     await page.goto("/finance");
-    const create = page.getByRole("button", { name: "Create Transaction" });
+    const create = page.getByRole("button", { name: /^(Create Transaction|New Transaction)$/ });
     await expect(create).toBeVisible();
     const bellBox = await bell(page).boundingBox();
     const createBox = await create.boundingBox();
-    expect(bellBox && createBox && bellBox.x + bellBox.width <= createBox.x).toBe(true);
+    const compact = (page.viewportSize()?.width ?? 1280) <= 768;
+    if (compact) {
+      expect(bellBox && createBox && createBox.y > bellBox.y + bellBox.height).toBe(true);
+    } else {
+      expect(bellBox && createBox && bellBox.x + bellBox.width <= createBox.x).toBe(true);
+    }
 
     const keptTitle = `Kept toast ${Date.now()}`;
     const saved = await fetch(`${API_URL}/me/notifications`, {

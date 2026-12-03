@@ -7,7 +7,29 @@ export class ShellPage {
     return this.page.getByRole("navigation", { name: "Club" }).getByRole("button", { name });
   }
 
+  /** Opens the compact burger menu. No effect when the sidebar is already on screen. */
+  async openMenu() {
+    const menu = this.page.getByTestId("nav-menu");
+    if (!(await menu.isVisible())) return;
+    const nav = this.page.getByRole("navigation", { name: "Club" });
+    if (!(await nav.isVisible())) await menu.click();
+    await expect(nav).toBeVisible();
+  }
+
+  async expectGreeting(name: RegExp) {
+    const menu = this.page.getByTestId("nav-menu");
+    if (await menu.isVisible()) {
+      await this.openMenu();
+      await expect(this.page.getByTestId("drawer-greeting")).toHaveText(name);
+      await this.page.getByRole("button", { name: "Close menu" }).click();
+      await expect(this.page.getByTestId("drawer-greeting")).toBeHidden();
+      return;
+    }
+    await expect(this.page.getByRole("heading", { name })).toBeVisible();
+  }
+
   async switchClub(clubName: string) {
+    await this.openMenu();
     const switcher = this.page.getByTestId("club-switcher");
     await switcher.getByRole("button").click();
     await this.page.getByRole("menuitemradio", { name: clubName }).click().catch(async () => {
@@ -20,7 +42,9 @@ export class ShellPage {
   }
 
   async signOut() {
+    await this.openMenu();
     await this.page.getByRole("button", { name: /Sign Out/i }).click();
     await expect(this.page).toHaveURL(/\/login/);
   }
 }
+

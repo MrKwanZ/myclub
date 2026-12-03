@@ -1,4 +1,5 @@
 import { test, expect } from "../fixtures/test";
+import { ShellPage } from "../pages/ShellPage";
 import { CLUB_KEY, TOKEN_KEY } from "../../lib/storage";
 
 test.describe("Manager Inventory", () => {
@@ -23,6 +24,8 @@ test.describe("Manager Inventory", () => {
     );
 
     await page.goto("/dashboard");
+    const shell = new ShellPage(page);
+    await shell.openMenu();
     const navLink = page.getByRole("navigation", { name: "Club" }).getByRole("button", { name: "Inventory" });
     await expect(navLink).toBeVisible();
     await expect(navLink.locator("svg.g-icon")).toBeVisible();

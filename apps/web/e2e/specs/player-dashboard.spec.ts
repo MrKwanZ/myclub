@@ -1,4 +1,5 @@
 import { test, expect } from "../fixtures/test";
+import { ShellPage } from "../pages/ShellPage";
 import { localISODate } from "@myclub/shared";
 import { offsetDaysISO, uniqueEmail } from "../fixtures/api";
 import { CLUB_KEY, TOKEN_KEY } from "../../lib/storage";
@@ -92,7 +93,8 @@ test.describe("Player dedicated dashboard", () => {
     );
 
     await page.goto("/play");
-    await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening), Riley Dash/ })).toBeVisible();
+    const shell = new ShellPage(page);
+    await shell.expectGreeting(/Good (morning|afternoon|evening), Riley Dash/);
 
     // Tabs replaced by 2 h2 sections in order
     await expect(page.getByRole("tab")).toHaveCount(0);

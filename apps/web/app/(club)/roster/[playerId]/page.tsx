@@ -3,13 +3,13 @@
 import { NotificationCentre } from "@/components/NotificationCentre";
 import { PlayerDetailSkeleton } from "@/components/PageSkeletons";
 import { PlayerFormModal } from "@/components/PlayerFormModal";
+import { ResponsiveModalContainer } from "@/components/ResponsiveModal";
 import { api } from "@/lib/api";
 import { validateWithSchema } from "@/lib/fieldValidation";
 import { notifyDanger, notifyDeleted, notifySaved, notifyZod } from "@/lib/notify";
 import { useSession } from "@/lib/session";
 import { canonicalPosition, formatDayMonth, managesClub, playerAccountSchema, playerStatusLabel, type PlayerDetail } from "@myclub/shared";
-import { EllipsisVertical, Pencil, TrashBin } from "@gravity-ui/icons";
-import { Icon } from "@gravity-ui/uikit";
+import { EllipsisVertical, Pencil, Trash2 } from "lucide-react";
 import {
   Button,
   Card,
@@ -163,7 +163,7 @@ export default function PlayerDetailPage() {
           {player ? (
             <Dropdown>
               <Button isIconOnly aria-label="Player actions" variant="secondary">
-                <Icon data={EllipsisVertical} size={16} />
+                <EllipsisVertical size={16} />
               </Button>
               <Dropdown.Popover>
                 <Dropdown.Menu
@@ -174,11 +174,11 @@ export default function PlayerDetailPage() {
                   }}
                 >
                   <Dropdown.Item id="edit" textValue="Edit">
-                    <Icon data={Pencil} size={16} />
+                    <Pencil size={16} />
                     <Label>Edit</Label>
                   </Dropdown.Item>
                   <Dropdown.Item id="delete" textValue="Delete" variant="danger">
-                    <Icon data={TrashBin} size={16} />
+                    <Trash2 size={16} />
                     <Label>Delete</Label>
                   </Dropdown.Item>
                 </Dropdown.Menu>
@@ -312,7 +312,7 @@ export default function PlayerDetailPage() {
       />
 
       <Modal.Backdrop isOpen={deleting} onOpenChange={(open) => { if (!open) setDeleting(false); }}>
-        <Modal.Container>
+        <ResponsiveModalContainer>
           <Modal.Dialog>
             <Modal.CloseTrigger />
             <Modal.Header>
@@ -330,7 +330,7 @@ export default function PlayerDetailPage() {
               </Button>
             </Modal.Footer>
           </Modal.Dialog>
-        </Modal.Container>
+        </ResponsiveModalContainer>
       </Modal.Backdrop>
     </>
   );

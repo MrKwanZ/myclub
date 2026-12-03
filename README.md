@@ -4,7 +4,7 @@ MyClub is a club management assistant for amateur teams. One product serves many
 
 ## Features
 
-One login can belong to more than one club. The same person can manage one club and play for another. A club switcher appears when an account has more than one membership. A super admin always sees every club in that menu.
+One login can belong to more than one club. The same person can manage one club and play for another. A club switcher appears when an account has more than one membership. A super admin always sees every club in that menu. Interface icons come from lucide-react. Dashboard uses a gauge, Roster a file with a user, Lineup a rectangle and circle, Inventory a package, and the Account Personal section a user icon. Other icons use the closest Lucide match, such as a bell, calendar, or trash can.
 
 - **Notification centre.** A bell button at the top right of every manager and player page, left of the page's own action button if it has one. Every toast shown while signed in is saved (`POST /me/notifications`). Opening the bell clears the toasts on screen, swaps the icon to a filled bell, and lists the current club's toasts from the past 3 days (`GET /me/notifications`) with a spinner while loading. A "You replied …" toast opens the My Attendance tab of the player dashboard. Signing in does not show a welcome toast. When the club has an upcoming event, sign-in shows an "Incoming Event" toast: "Incoming [event name] on [event date & time]." A player who has not replied also sees "Please reply your availability". That toast, and the Maybe reminder, opens the calendar on that event's day (`?date=YYYY-MM-DD`). Other toasts are clickable but stay put.
 
@@ -34,6 +34,7 @@ Players use the Expo app or the same flows in the browser.
 - **Update Status.** A kebab button at the bottom right of every player page. Injury Update sets the roster status to injured, with the injured area, expected return date, and optional remarks. Request on Leave sets the status to on leave for the chosen date range. The manager sees each report as a toast the next time they sign in.
 - **Calendar.** Browse the club’s events by day on a single-month calendar with "Next Activity" centered below it and the date and event details beside it, and open the saved pitch lineup modal from the “Show lineup” button on any match or friendly that has a lineup attached.
 - **Loading Skeletons.** Pages and data tables (`PageSkeletons.tsx`) render HeroUI Single Shimmer `Skeleton` placeholders shaped to match each page's layout (shell, tables, calendar, cards, charts, and lists) while loading.
+- **Responsive layout.** At 768px and below, the sidebar becomes a top bar: the club logo stays on the left, and an outline menu button on the right opens a right-side drawer. Feature links sit at the top of the drawer and account links at the bottom. The dashboard greeting moves to the top of that drawer in body type. Notification opens a blurred sheet that rests at 25% of the screen, snaps to 50%, and fades to full screen past 75%. Modals fill the screen and keep the page from scrolling. Create actions sit at the lower right as icon buttons with tooltips. Table filters are icon-only, beside a search field that is 30% of the screen width, and page sections stretch to the full screen width.
 
 ## Repository
 
@@ -42,7 +43,7 @@ npm workspaces. Shared request shapes live in `packages/shared`.
 | Path | Role |
 | --- | --- |
 | `apps/api` | Hono API, Prisma, PostgreSQL |
-| `apps/web` | Next.js app for managers and players |
+| `apps/web` | Next.js app for managers and players. Interface icons come from lucide-react. |
 | `apps/mobile` | Expo app for players |
 | `packages/shared` | Zod schemas, labels, and date helpers |
 

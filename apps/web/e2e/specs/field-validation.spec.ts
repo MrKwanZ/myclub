@@ -75,7 +75,7 @@ test.describe("Field validation and FieldError highlighting", () => {
 
     // Roster
     await page.goto("/roster");
-    await page.getByRole("button", { name: "Create Player" }).click();
+    await page.getByRole("button", { name: /^(Create Player|New Player)$/ }).click();
     const modal = page.getByRole("dialog");
     const playerNameInput = modal.getByLabel("Name");
     await playerNameInput.focus();
@@ -101,7 +101,7 @@ test.describe("Field validation and FieldError highlighting", () => {
 
     // Finance
     await page.goto("/finance");
-    await page.getByRole("button", { name: "Create Transaction" }).click();
+    await page.getByRole("button", { name: /^(Create Transaction|New Transaction)$/ }).click();
     const txModal = page.getByRole("dialog");
     const txAmountInput = txModal.getByLabel("Amount");
     await txAmountInput.fill("0");

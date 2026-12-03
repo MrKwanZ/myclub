@@ -108,6 +108,7 @@ test.describe("Squad & Lineup management", () => {
     await auth.login(mgr.email, mgr.password);
     await expect(page).toHaveURL(/\/dashboard/);
 
+    await shell.openMenu();
     // 1. Sidebar Lineup button visible for Manager
     const lineupNav = shell.navLink("Lineup");
     await expect(lineupNav).toBeVisible();
@@ -126,6 +127,7 @@ test.describe("Squad & Lineup management", () => {
     await expect(page.getByTestId("settings-jersey-list").locator("img")).toHaveCount(1);
 
     // 3. Open Lineup page
+    await shell.openMenu();
     await lineupNav.click();
     await expect(page).toHaveURL(/\/lineup/);
     await expect(page.getByRole("heading", { name: "Lineup" })).toBeVisible();
@@ -263,6 +265,7 @@ test.describe("Squad & Lineup management", () => {
     await shell.signOut();
     await auth.login(playerEmail, playerPassword);
     await expect(page).toHaveURL(/\/play/);
+    await shell.openMenu();
     await expect(shell.navLink("Lineup")).toHaveCount(0);
 
     await page.goto("/lineup");

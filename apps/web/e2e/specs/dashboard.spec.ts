@@ -1,4 +1,5 @@
 import { test, expect } from "../fixtures/test";
+import { ShellPage } from "../pages/ShellPage";
 import { offsetDaysISO } from "../fixtures/api";
 import { SEED } from "../fixtures/seed";
 
@@ -24,7 +25,8 @@ test.describe("Manager Dashboard", () => {
     });
 
     await page.goto("/dashboard");
-    await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening), Alex Manager/ })).toBeVisible();
+    const shell = new ShellPage(page);
+    await shell.expectGreeting(/Good (morning|afternoon|evening), Alex Manager/);
 
     // Tabs are replaced by 3 h2 sections in order
     await expect(page.getByRole("tab")).toHaveCount(0);

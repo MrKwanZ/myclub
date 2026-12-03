@@ -1,6 +1,8 @@
 "use client";
 
 import { ChoiceMenu } from "@/components/ChoiceMenu";
+import { ResponsiveModalContainer } from "@/components/ResponsiveModal";
+import { CreateAction } from "@/components/CreateAction";
 import { ShowLineupButton } from "@/components/LineupPreviewModal";
 import { NotificationCentre } from "@/components/NotificationCentre";
 import { CalendarSkeleton } from "@/components/PageSkeletons";
@@ -26,8 +28,7 @@ import {
   type ClubEvent,
   type EventType,
 } from "@myclub/shared";
-import { Clock, Pencil, Plus } from "@gravity-ui/icons";
-import { Icon } from "@gravity-ui/uikit";
+import { Calendar as CalendarIcon, Clock, Pencil } from "lucide-react";
 import {
   Button,
   Calendar,
@@ -164,10 +165,7 @@ function ManagerCalendar() {
           </div>
           <div className="page-actions">
             <NotificationCentre />
-            <Button variant="primary" isDisabled>
-              <Icon data={Plus} size={16} />
-              New Event
-            </Button>
+            <CreateAction icon={CalendarIcon} isDisabled label="New Event" tooltip="New Event" />
           </div>
         </div>
         <CalendarSkeleton />
@@ -199,10 +197,12 @@ function ManagerCalendar() {
         </div>
         <div className="page-actions">
           <NotificationCentre />
-          <Button variant="primary" onPress={() => setEventOpen(true)}>
-            <Icon data={Plus} size={16} />
-            New Event
-          </Button>
+          <CreateAction
+            icon={CalendarIcon}
+            label="New Event"
+            tooltip="New Event"
+            onPress={() => setEventOpen(true)}
+          />
         </div>
       </div>
       <div className="calendar-layout">
@@ -264,7 +264,7 @@ function ManagerCalendar() {
         </section>
       </div>
       <Modal.Backdrop isOpen={eventOpen} onOpenChange={setEventOpen}>
-        <Modal.Container>
+        <ResponsiveModalContainer>
           <Modal.Dialog>
             <Modal.CloseTrigger />
             <Modal.Header>
@@ -289,7 +289,7 @@ function ManagerCalendar() {
               />
             </Modal.Body>
           </Modal.Dialog>
-        </Modal.Container>
+        </ResponsiveModalContainer>
       </Modal.Backdrop>
     </>
   );
@@ -599,7 +599,7 @@ function CreateEvent({
           <TimeField.Group fullWidth>
             <TimeField.Input>{(segment) => <TimeField.Segment segment={segment} />}</TimeField.Input>
             <TimeField.Suffix>
-              <Icon data={Clock} size={16} />
+              <Clock size={16} />
             </TimeField.Suffix>
           </TimeField.Group>
           <FieldError>{fieldErrors.startTime}</FieldError>
@@ -843,7 +843,7 @@ function DayEvent({
         <div className="event-card-actions">
           <ShowLineupButton event={event} />
           <Button isIconOnly aria-label="Edit" variant="secondary" onPress={() => setOpen(true)}>
-            <Icon data={Pencil} size={16} />
+            <Pencil size={16} />
           </Button>
         </div>
       </div>
@@ -854,7 +854,7 @@ function DayEvent({
           if (isOpen) setFieldErrors({});
         }}
       >
-        <Modal.Container>
+        <ResponsiveModalContainer>
           <Modal.Dialog>
             <Modal.CloseTrigger />
             <Modal.Header>
@@ -897,7 +897,7 @@ function DayEvent({
                   <TimeField.Group fullWidth>
                     <TimeField.Input>{(segment) => <TimeField.Segment segment={segment} />}</TimeField.Input>
                     <TimeField.Suffix>
-                      <Icon data={Clock} size={16} />
+                      <Clock size={16} />
                     </TimeField.Suffix>
                   </TimeField.Group>
                   <FieldError>{fieldErrors.startTime}</FieldError>
@@ -961,7 +961,7 @@ function DayEvent({
               </Form>
             </Modal.Body>
           </Modal.Dialog>
-        </Modal.Container>
+        </ResponsiveModalContainer>
       </Modal.Backdrop>
     </article>
   );

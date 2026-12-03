@@ -1,6 +1,8 @@
 "use client";
 
 import { ChoiceMenu } from "@/components/ChoiceMenu";
+import { ResponsiveModalContainer } from "@/components/ResponsiveModal";
+import { CreateAction } from "@/components/CreateAction";
 import { NotificationCentre } from "@/components/NotificationCentre";
 import { TableSkeleton } from "@/components/PageSkeletons";
 import {
@@ -31,8 +33,7 @@ import {
   type InventoryItem,
   type InventoryType,
 } from "@myclub/shared";
-import { EllipsisVertical, Pencil, Plus, TrashBin } from "@gravity-ui/icons";
-import { Icon } from "@gravity-ui/uikit";
+import { Box, EllipsisVertical, Pencil, Trash2 } from "lucide-react";
 import {
   Button,
   Chip,
@@ -278,10 +279,12 @@ export default function InventoryPage() {
         </div>
         <div className="page-actions">
           <NotificationCentre />
-          <Button variant="primary" onPress={openCreate}>
-            <Icon data={Plus} size={16} />
-            New Equipment
-          </Button>
+          <CreateAction
+            icon={Box}
+            label="New Equipment"
+            tooltip="New Equipment"
+            onPress={openCreate}
+          />
         </div>
       </div>
       {error && !editor ? <p className="muted">{error}</p> : null}
@@ -340,7 +343,7 @@ export default function InventoryPage() {
                               size="sm"
                               variant="secondary"
                             >
-                              <Icon data={EllipsisVertical} size={16} />
+                              <EllipsisVertical size={16} />
                             </Button>
                             <Dropdown.Popover>
                               <Dropdown.Menu
@@ -353,7 +356,7 @@ export default function InventoryPage() {
                                 <Dropdown.Item id="edit" textValue="Edit">
                                   <Label>
                                     <span className="menu-item">
-                                      <Icon data={Pencil} size={16} />
+                                      <Pencil size={16} />
                                       Edit
                                     </span>
                                   </Label>
@@ -361,7 +364,7 @@ export default function InventoryPage() {
                                 <Dropdown.Item id="delete" textValue="Delete" variant="danger">
                                   <Label>
                                     <span className="menu-item">
-                                      <Icon data={TrashBin} size={16} />
+                                      <Trash2 size={16} />
                                       Delete
                                     </span>
                                   </Label>
@@ -392,7 +395,7 @@ export default function InventoryPage() {
           if (!open) setEditor(null);
         }}
       >
-        <Modal.Container>
+        <ResponsiveModalContainer>
           <Modal.Dialog className="modal-form">
             <Modal.CloseTrigger />
             <Modal.Header>
@@ -478,7 +481,7 @@ export default function InventoryPage() {
               </Form>
             </Modal.Body>
           </Modal.Dialog>
-        </Modal.Container>
+        </ResponsiveModalContainer>
       </Modal.Backdrop>
       <Modal.Backdrop
         isOpen={deleting !== null}
@@ -486,7 +489,7 @@ export default function InventoryPage() {
           if (!open) setDeleting(null);
         }}
       >
-        <Modal.Container>
+        <ResponsiveModalContainer>
           <Modal.Dialog>
             <Modal.CloseTrigger />
             <Modal.Header>
@@ -504,7 +507,7 @@ export default function InventoryPage() {
               </Button>
             </Modal.Footer>
           </Modal.Dialog>
-        </Modal.Container>
+        </ResponsiveModalContainer>
       </Modal.Backdrop>
     </>
   );

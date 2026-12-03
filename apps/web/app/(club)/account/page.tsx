@@ -32,8 +32,7 @@ import {
   type PasswordChangeFields,
   type TransactionWrite,
 } from "@myclub/shared";
-import { Camera, ChevronDown, House, Key, LayoutHeaderCells, Person, Xmark } from "@gravity-ui/icons";
-import { Icon } from "@gravity-ui/uikit";
+import { Camera, ChevronDown, House, Key, Table, User, X, type LucideIcon } from "lucide-react";
 import {
   Accordion,
   Avatar,
@@ -113,15 +112,15 @@ export default function AccountPage() {
   );
 }
 
-function SectionTrigger({ icon, label }: { icon: typeof Person; label: string }) {
+function SectionTrigger({ icon: SectionIcon, label }: { icon: LucideIcon; label: string }) {
   return (
     <Accordion.Trigger>
       <span className="settings-accordion-icon" aria-hidden="true">
-        <Icon data={icon} size={18} />
+        <SectionIcon size={18} />
       </span>
       {label}
       <Accordion.Indicator>
-        <ChevronDown aria-hidden="true" width={18} height={18} />
+        <ChevronDown aria-hidden="true" size={18} />
       </Accordion.Indicator>
     </Accordion.Trigger>
   );
@@ -195,7 +194,7 @@ function ProfileHeader({ name, avatarUrl }: { name: string; avatarUrl: string })
           <Avatar.Fallback>{userInitials(name)}</Avatar.Fallback>
         </Avatar>
         <span className="settings-avatar-camera">
-          <Icon data={Camera} size={18} />
+          <Camera size={18} />
         </span>
       </button>
       {error ? (
@@ -263,7 +262,7 @@ function PersonalSection() {
   return (
     <Accordion.Item id="personal">
       <Accordion.Heading>
-        <SectionTrigger icon={Person} label="Personal" />
+        <SectionTrigger icon={User} label="Personal" />
       </Accordion.Heading>
       <Accordion.Panel>
         <Accordion.Body>
@@ -670,7 +669,7 @@ function ClubSection() {
                           variant="tertiary"
                           onPress={() => setJerseys((current) => current.filter((_, idx) => idx !== index))}
                         >
-                          <Icon data={Xmark} size={14} />
+                          <X size={14} />
                         </Button>
                       </div>
                     ))}
@@ -822,7 +821,7 @@ function DataSection({ onImported }: { onImported: (href: string) => void }) {
   return (
     <Accordion.Item id="data">
       <Accordion.Heading>
-        <SectionTrigger icon={LayoutHeaderCells} label="Data" />
+        <SectionTrigger icon={Table} label="Data" />
       </Accordion.Heading>
       <Accordion.Panel>
         <Accordion.Body>

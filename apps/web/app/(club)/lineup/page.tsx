@@ -3,6 +3,7 @@
 import { LineupPitch, downloadLineupAsImage } from "@/components/LineupPitch";
 import { NotificationCentre } from "@/components/NotificationCentre";
 import { ListBoxSkeleton } from "@/components/PageSkeletons";
+import { ResponsiveModalContainer } from "@/components/ResponsiveModal";
 import { api } from "@/lib/api";
 import { notifyDanger, notifySaved } from "@/lib/notify";
 import { useSession } from "@/lib/session";
@@ -19,8 +20,7 @@ import {
   type Player,
   type PositionedLineupPlayer,
 } from "@myclub/shared";
-import { ArrowRotateLeft, Calendar, FloppyDisk, Picture } from "@gravity-ui/icons";
-import { Icon } from "@gravity-ui/uikit";
+import { Calendar, Image, RotateCcw, Save } from "lucide-react";
 import {
   Button,
   Description,
@@ -319,7 +319,7 @@ export default function LineupPage() {
           <div className="lineup-actions">
             <Dropdown>
               <Button variant="primary">
-                <Icon data={FloppyDisk} size={16} />
+                <Save size={16} />
                 Save…
               </Button>
               <Dropdown.Popover>
@@ -331,11 +331,11 @@ export default function LineupPage() {
                   }}
                 >
                   <Dropdown.Item id="matchday" textValue="As matchday lineup">
-                    <Icon data={Calendar} size={16} />
+                    <Calendar size={16} />
                     <Label>As matchday lineup</Label>
                   </Dropdown.Item>
                   <Dropdown.Item id="image" textValue="As image">
-                    <Icon data={Picture} size={16} />
+                    <Image size={16} />
                     <Label>As image</Label>
                   </Dropdown.Item>
                 </Dropdown.Menu>
@@ -343,7 +343,7 @@ export default function LineupPage() {
             </Dropdown>
 
             <Button variant="outline" onPress={onClear}>
-              <Icon data={ArrowRotateLeft} size={16} />
+              <RotateCcw size={16} />
               Clear
             </Button>
           </div>
@@ -365,7 +365,7 @@ export default function LineupPage() {
           if (!savingMatchday) setMatchModalOpen(open);
         }}
       >
-        <Modal.Container>
+        <ResponsiveModalContainer>
           <Modal.Dialog className="modal-form">
             <Modal.CloseTrigger />
             <Modal.Header>
@@ -445,7 +445,7 @@ export default function LineupPage() {
               )}
             </Modal.Body>
           </Modal.Dialog>
-        </Modal.Container>
+        </ResponsiveModalContainer>
       </Modal.Backdrop>
     </>
   );

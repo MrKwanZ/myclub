@@ -5,34 +5,35 @@ import { ShellSkeleton } from "@/components/PageSkeletons";
 import { PlayerStatusMenu } from "@/components/PlayerStatusMenu";
 import { api } from "@/lib/api";
 import { notifySignedOut, notifySignOutFailed } from "@/lib/notify";
+import { CompactLayoutProvider, useCompactLayoutValue } from "@/lib/useCompactLayout";
 import { useSession } from "@/lib/session";
-import { managesClub, roleLabel, userInitials } from "@myclub/shared";
+import { dashboardGreeting, managesClub, roleLabel, userInitials } from "@myclub/shared";
 import {
-  ArrowRightFromSquare,
-  Box,
   Calendar,
-  ChartColumnStacked,
-  CircleDollar,
-  House,
-  Person,
-  ShieldKeyhole,
-} from "@gravity-ui/icons";
-import { Icon } from "@gravity-ui/uikit";
-import { Avatar, Button, Description, Label } from "@heroui/react";
+  CircleDollarSign,
+  FileUser,
+  Gauge,
+  LogOut,
+  Menu,
+  Package,
+  RectangleCircle,
+  Shield,
+} from "lucide-react";
+import { Avatar, Button, Description, Drawer, Label, Typography } from "@heroui/react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const managerLinks = [
-  { href: "/dashboard", label: "Dashboard", icon: House },
-  { href: "/roster", label: "Roster", icon: Person },
+  { href: "/dashboard", label: "Dashboard", icon: Gauge },
+  { href: "/roster", label: "Roster", icon: FileUser },
   { href: "/calendar", label: "Events", icon: Calendar },
-  { href: "/lineup", label: "Lineup", icon: ChartColumnStacked },
-  { href: "/finance", label: "Finance", icon: CircleDollar },
-  { href: "/inventory", label: "Inventory", icon: Box },
+  { href: "/lineup", label: "Lineup", icon: RectangleCircle },
+  { href: "/finance", label: "Finance", icon: CircleDollarSign },
+  { href: "/inventory", label: "Inventory", icon: Package },
 ] as const;
 
 const playerLinks = [
-  { href: "/play", label: "Dashboard", icon: House },
+  { href: "/play", label: "Dashboard", icon: Gauge },
   { href: "/play/calendar", label: "Matches", icon: Calendar },
 ] as const;
 
@@ -40,12 +41,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const session = useSession();
   const pathname = usePathname();
   const router = useRouter();
+  const compact = useCompactLayoutValue();
   const playerPath = pathname.startsWith("/play");
   const adminPath = pathname === "/admin" || pathname.startsWith("/admin/");
   const manages = managesClub(session.role);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutHovered, setSignOutHovered] = useState(false);
   const [adminLogoUrl, setAdminLogoUrl] = useState("");
+  const [navOpen, setNavOpen] = useState(false);
 
   async function onSignOut() {
     if (signingOut) return;
@@ -100,7 +103,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
     if (adminPath && !session.isAdmin) router.replace(session.role === "player" ? "/play" : "/dashboard");
   }, [session.status, session.role, session.isAdmin, playerPath, adminPath, manages, router]);
 
-  if (session.status !== "in") {
+  useEffect(() => {
+    setNavOpen(false);
+  }, [pathname, session.clubId]);
+
+  if (session.status !== "in" || compact === null) {
     return <ShellSkeleton />;
   }
 
@@ -122,91 +129,150 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const showClubMenu = session.isAdmin ? clubs.length > 0 : clubs.length > 1;
   const links = session.role === "player" ? playerLinks : managerLinks;
 
-  return (
-    <div className="shell">
-      <aside className="sidebar">
-        <div className="brand">
-          {logoUrl ? (
-            <img className="club-logo" src={logoUrl} alt={`${currentClub?.name ?? "Club"} logo`} />
-          ) : (
-            <span className="club-logo club-logo-empty">Logo</span>
-          )}
-        </div>
-        {showClubMenu ? (
-          <div className="field club-switch" data-testid="club-switcher">
-            <span>Club</span>
-            <ChoiceMenu
-              label="Club"
-              value={session.clubId ?? ""}
-              options={clubs.map((club) => ({
-                id: club.id,
-                label: club.name,
-              }))}
-              onChange={session.setClubId}
-            />
-          </div>
-        ) : null}
-        <nav className="nav" aria-label="Club">
-          {session.role
-            ? links.map((link) => (
-                <Button
-                  key={link.href}
-                  variant="ghost"
-                  className={pathname === link.href ? "nav-current" : undefined}
-                  onPress={() => router.push(link.href)}
-                >
-                  {"icon" in link ? <Icon data={link.icon} size={16} /> : null}
-                  {link.label}
-                </Button>
-              ))
-            : null}
-        </nav>
-        <div className="spacer" />
-        <nav className="nav" aria-label="Account">
-          {manages && session.user ? (
-            <Button
-              className={pathname === "/account" ? "account-link nav-current" : "account-link"}
-              data-testid="account-link"
-              variant="ghost"
-              onPress={() => router.push("/account")}
-            >
-              <Avatar size="sm">
-                {session.user.avatarUrl ? <Avatar.Image alt="" src={session.user.avatarUrl} /> : null}
-                <Avatar.Fallback>{userInitials(session.user.name)}</Avatar.Fallback>
-              </Avatar>
-              <span className="account-link-copy">
-                <Label>{session.user.name}</Label>
-                <Description>{roleLabel(session.role ?? "")}</Description>
-              </span>
-            </Button>
-          ) : null}
-          {session.isAdmin ? (
-            <Button
-              className={pathname === "/admin" ? "nav-current" : undefined}
-              data-testid="admin-panel-link"
-              variant="ghost"
-              onPress={() => router.push("/admin")}
-            >
-              <Icon data={ShieldKeyhole} size={16} />
-              Admin Panel
-            </Button>
-          ) : null}
-          <Button
-            className="sign-out"
-            variant={signOutHovered ? "danger-soft" : "ghost"}
-            onMouseEnter={() => setSignOutHovered(true)}
-            onMouseLeave={() => setSignOutHovered(false)}
-            onPress={() => void onSignOut()}
-          >
-            <Icon data={ArrowRightFromSquare} size={16} />
-            {signingOut ? "Signing out…" : "Sign Out"}
-          </Button>
-        </nav>
-      </aside>
-      <main className="main" key={session.clubId ?? "none"}>
-        {children}
-      </main>
-      {session.role === "player" ? <PlayerStatusMenu /> : null}
+  function go(href: string) {
+    setNavOpen(false);
+    router.push(href);
+  }
+
+  const logo = (
+    <div className="brand" data-testid="club-logo">
+      {logoUrl ? (
+        <img className="club-logo" src={logoUrl} alt={`${currentClub?.name ?? "Club"} logo`} />
+      ) : (
+        <span className="club-logo club-logo-empty">Logo</span>
+      )}
     </div>
+  );
+
+  const clubSwitcher = showClubMenu ? (
+    <div className="field club-switch" data-testid="club-switcher">
+      <span>Club</span>
+      <ChoiceMenu
+        label="Club"
+        value={session.clubId ?? ""}
+        options={clubs.map((club) => ({
+          id: club.id,
+          label: club.name,
+        }))}
+        onChange={session.setClubId}
+      />
+    </div>
+  ) : null;
+
+  const featureNav = (
+    <nav className="nav" aria-label="Club">
+      {session.role
+        ? links.map((link) => {
+            const NavIcon = "icon" in link ? link.icon : null;
+            return (
+            <Button
+              key={link.href}
+              variant="ghost"
+              className={pathname === link.href ? "nav-current" : undefined}
+              onPress={() => go(link.href)}
+            >
+              {NavIcon ? <NavIcon size={16} /> : null}
+              {link.label}
+            </Button>
+            );
+          })
+        : null}
+    </nav>
+  );
+
+  const accountNav = (
+    <nav className="nav" aria-label="Account">
+      {manages && session.user ? (
+        <Button
+          className={pathname === "/account" ? "account-link nav-current" : "account-link"}
+          data-testid="account-link"
+          variant="ghost"
+          onPress={() => go("/account")}
+        >
+          <Avatar size="sm">
+            {session.user.avatarUrl ? <Avatar.Image alt="" src={session.user.avatarUrl} /> : null}
+            <Avatar.Fallback>{userInitials(session.user.name)}</Avatar.Fallback>
+          </Avatar>
+          <span className="account-link-copy">
+            <Label>{session.user.name}</Label>
+            <Description>{roleLabel(session.role ?? "")}</Description>
+          </span>
+        </Button>
+      ) : null}
+      {session.isAdmin ? (
+        <Button
+          className={pathname === "/admin" ? "nav-current" : undefined}
+          data-testid="admin-panel-link"
+          variant="ghost"
+          onPress={() => go("/admin")}
+        >
+          <Shield size={16} />
+          Admin Panel
+        </Button>
+      ) : null}
+      <Button
+        className="sign-out"
+        variant={signOutHovered ? "danger-soft" : "ghost"}
+        onMouseEnter={() => setSignOutHovered(true)}
+        onMouseLeave={() => setSignOutHovered(false)}
+        onPress={() => void onSignOut()}
+      >
+        <LogOut size={16} />
+        {signingOut ? "Signing out…" : "Sign Out"}
+      </Button>
+    </nav>
+  );
+
+  return (
+    <CompactLayoutProvider compact={compact}>
+      <div className="shell" data-compact={compact ? "true" : "false"}>
+        {compact ? (
+          <header className="mobile-bar">
+            {logo}
+            <Button
+              aria-label="Open menu"
+              data-testid="nav-menu"
+              isIconOnly
+              variant="outline"
+              onPress={() => setNavOpen(true)}
+            >
+              <Menu size={18} />
+            </Button>
+          </header>
+        ) : (
+          <aside className="sidebar">
+            {logo}
+            {clubSwitcher}
+            {featureNav}
+            <div className="spacer" />
+            {accountNav}
+          </aside>
+        )}
+        {compact ? (
+          <Drawer.Backdrop isOpen={navOpen} onOpenChange={setNavOpen}>
+            <Drawer.Content placement="right">
+              <Drawer.Dialog aria-label="Navigation" className="nav-drawer">
+                <Drawer.CloseTrigger aria-label="Close menu" />
+                <Drawer.Header>
+                  <Typography data-testid="drawer-greeting" type="body">
+                    {dashboardGreeting(session.user?.name ?? "")}
+                  </Typography>
+                </Drawer.Header>
+                <Drawer.Body className="nav-drawer-body">
+                  {clubSwitcher}
+                  {featureNav}
+                  <div className="spacer" />
+                  {accountNav}
+                </Drawer.Body>
+              </Drawer.Dialog>
+            </Drawer.Content>
+          </Drawer.Backdrop>
+        ) : null}
+        <main className="main" key={session.clubId ?? "none"}>
+          {children}
+        </main>
+        {session.role === "player" ? <PlayerStatusMenu /> : null}
+      </div>
+    </CompactLayoutProvider>
   );
 }

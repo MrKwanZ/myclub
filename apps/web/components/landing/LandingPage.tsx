@@ -7,10 +7,9 @@ import {
   ChevronUp,
   CircleCheck,
   Medal,
-  Persons,
+  Users,
   Wallet,
-} from "@gravity-ui/icons";
-import { Icon } from "@gravity-ui/uikit";
+} from "lucide-react";
 import { Accordion, Button } from "@heroui/react";
 import { animate } from "motion/react";
 import Link from "next/link";
@@ -29,7 +28,7 @@ const benefits = [
   {
     title: "Know who is coming",
     copy: "Collect player replies for training and match days in one shared view.",
-    icon: Persons,
+    icon: Users,
   },
   {
     title: "Keep every fixture visible",
@@ -67,7 +66,7 @@ const areas = [
   {
     title: "Roster",
     copy: "Add players, then create a login or link an email that already has an account.",
-    icon: Persons,
+    icon: Users,
   },
   {
     title: "Calendar",
@@ -449,13 +448,16 @@ export function LandingPage() {
                 </p>
               </div>
               <div className="lp-benefits">
-                {benefits.map((benefit) => (
+                {benefits.map((benefit) => {
+                  const BenefitIcon = benefit.icon;
+                  return (
                   <article className="lp-card" key={benefit.title}>
-                    <Icon className="lp-icon" data={benefit.icon} size={24} />
+                    <BenefitIcon className="lp-icon" size={24} />
                     <h3 className="title-2">{benefit.title}</h3>
                     <p className="body-6">{benefit.copy}</p>
                   </article>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </section>
@@ -485,13 +487,16 @@ export function LandingPage() {
                 </h2>
               </div>
               <div className="lp-areas">
-                {areas.map((area) => (
+                {areas.map((area) => {
+                  const AreaIcon = area.icon;
+                  return (
                   <article className="lp-card" key={area.title}>
-                    <Icon className="lp-icon" data={area.icon} size={24} />
+                    <AreaIcon className="lp-icon" size={24} />
                     <h3 className="title-2">{area.title}</h3>
                     <p className="body-6">{area.copy}</p>
                   </article>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </section>
@@ -517,10 +522,12 @@ export function LandingPage() {
                               <ChevronDown
                                 aria-hidden="true"
                                 className="lp-faq-chevron lp-faq-chevron-down"
+                                size={16}
                               />
                               <ChevronUp
                                 aria-hidden="true"
                                 className="lp-faq-chevron lp-faq-chevron-up"
+                                size={16}
                               />
                             </span>
                           </Accordion.Indicator>
