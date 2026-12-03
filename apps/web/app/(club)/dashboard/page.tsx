@@ -2,6 +2,7 @@
 
 import { AnnouncementModal } from "@/components/AnnouncementModal";
 import { NotificationCentre } from "@/components/NotificationCentre";
+import { DashboardSkeleton } from "@/components/PageSkeletons";
 import { onTableSort, SortableColumn } from "@/components/TableControls";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -140,7 +141,11 @@ export default function DashboardPage() {
       {error ? <p className="banner">{error}</p> : null}
       <AnnouncementModal open={announceOpen} onClose={() => setAnnounceOpen(false)} />
 
-      <section className="dash-section" aria-labelledby="dash-finance-heading">
+      {data === null && !error ? (
+        <DashboardSkeleton />
+      ) : (
+        <>
+          <section className="dash-section" aria-labelledby="dash-finance-heading">
         <h2 id="dash-finance-heading">Finance</h2>
         <div className="dash-grid">
           <Card>
@@ -440,6 +445,8 @@ export default function DashboardPage() {
           </Table.ScrollContainer>
         </Table>
       </section>
+        </>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { ChoiceMenu } from "@/components/ChoiceMenu";
 import { NotificationCentre } from "@/components/NotificationCentre";
+import { FinanceOverviewSkeleton, TableSkeleton } from "@/components/PageSkeletons";
 import {
   FinanceFilterButton,
   onTableSort,
@@ -315,91 +316,97 @@ export default function FinancePage() {
           </Button>
         </div>
       </div>
-      <div className="dash-grid">
-        <Card>
-          <Card.Header>
-            <Card.Title>Account balance</Card.Title>
-          </Card.Header>
-          <Card.Content>
-            <p className="dash-figure" data-testid="balance-value">
-              {balance == null ? "–" : (formatUsdAccounting(balance) ?? "–")}
-            </p>
-          </Card.Content>
-        </Card>
-        <Card>
-          <Card.Header>
-            <Card.Title>Income</Card.Title>
-          </Card.Header>
-          <Card.Content>
-            <p className="dash-figure money-in" data-testid="income-value">
-              {balance == null ? "–" : (formatUsdInteger(flow.income) ?? "–")}
-            </p>
-          </Card.Content>
-        </Card>
-        <Card>
-          <Card.Header>
-            <Card.Title>Expense</Card.Title>
-          </Card.Header>
-          <Card.Content>
-            <p className="dash-figure money-out" data-testid="expense-value">
-              {balance == null ? "–" : (formatUsdInteger(flow.expense) ?? "–")}
-            </p>
-          </Card.Content>
-        </Card>
-      </div>
-      <Card className="finance-overview-card">
-        <Card.Header className="finance-overview-header">
-          <h2 className="finance-overview-heading">Income and Expense Overview</h2>
-          <div className="finance-overview-legend" aria-label="Chart legend">
-            <span className="finance-legend-item">
-              <span className="finance-legend-swatch finance-legend-income" aria-hidden="true" />
-              Income
-            </span>
-            <span className="finance-legend-item">
-              <span className="finance-legend-swatch finance-legend-expense" aria-hidden="true" />
-              Expense
-            </span>
+      {balance == null && !error ? (
+        <FinanceOverviewSkeleton />
+      ) : (
+        <>
+          <div className="dash-grid">
+            <Card>
+              <Card.Header>
+                <Card.Title>Account balance</Card.Title>
+              </Card.Header>
+              <Card.Content>
+                <p className="dash-figure" data-testid="balance-value">
+                  {balance == null ? "–" : (formatUsdAccounting(balance) ?? "–")}
+                </p>
+              </Card.Content>
+            </Card>
+            <Card>
+              <Card.Header>
+                <Card.Title>Income</Card.Title>
+              </Card.Header>
+              <Card.Content>
+                <p className="dash-figure money-in" data-testid="income-value">
+                  {balance == null ? "–" : (formatUsdInteger(flow.income) ?? "–")}
+                </p>
+              </Card.Content>
+            </Card>
+            <Card>
+              <Card.Header>
+                <Card.Title>Expense</Card.Title>
+              </Card.Header>
+              <Card.Content>
+                <p className="dash-figure money-out" data-testid="expense-value">
+                  {balance == null ? "–" : (formatUsdInteger(flow.expense) ?? "–")}
+                </p>
+              </Card.Content>
+            </Card>
           </div>
-        </Card.Header>
-        <Card.Content className="finance-overview-content">
-          <div className="finance-overview-summary">
-            <p className="dash-figure" data-testid="past-12-months-balance">
-              {balance == null ? "–" : (formatUsdAccounting(overview.balance) ?? "–")}
-            </p>
-            <span className="muted finance-overview-caption">Past 12 months balance</span>
-          </div>
-          <div className="finance-bar-chart" data-testid="income-expense-chart">
-            <Bar
-              data={{
-                labels: overview.months.map((point) => point.label),
-                datasets: [
-                  {
-                    label: "Income",
-                    data: overview.months.map((point) => point.income),
-                    backgroundColor: "#1aae39",
-                    borderRadius: 4,
-                  },
-                  {
-                    label: "Expense",
-                    data: overview.months.map((point) => point.expense),
-                    backgroundColor: "#d31515",
-                    borderRadius: 4,
-                  },
-                ],
-              }}
-              options={{
-                maintainAspectRatio: false,
-                plugins: {
-                  legend: { display: false },
-                },
-                scales: {
-                  y: { beginAtZero: true },
-                },
-              }}
-            />
-          </div>
-        </Card.Content>
-      </Card>
+          <Card className="finance-overview-card">
+            <Card.Header className="finance-overview-header">
+              <h2 className="finance-overview-heading">Income and Expense Overview</h2>
+              <div className="finance-overview-legend" aria-label="Chart legend">
+                <span className="finance-legend-item">
+                  <span className="finance-legend-swatch finance-legend-income" aria-hidden="true" />
+                  Income
+                </span>
+                <span className="finance-legend-item">
+                  <span className="finance-legend-swatch finance-legend-expense" aria-hidden="true" />
+                  Expense
+                </span>
+              </div>
+            </Card.Header>
+            <Card.Content className="finance-overview-content">
+              <div className="finance-overview-summary">
+                <p className="dash-figure" data-testid="past-12-months-balance">
+                  {balance == null ? "–" : (formatUsdAccounting(overview.balance) ?? "–")}
+                </p>
+                <span className="muted finance-overview-caption">Past 12 months balance</span>
+              </div>
+              <div className="finance-bar-chart" data-testid="income-expense-chart">
+                <Bar
+                  data={{
+                    labels: overview.months.map((point) => point.label),
+                    datasets: [
+                      {
+                        label: "Income",
+                        data: overview.months.map((point) => point.income),
+                        backgroundColor: "#1aae39",
+                        borderRadius: 4,
+                      },
+                      {
+                        label: "Expense",
+                        data: overview.months.map((point) => point.expense),
+                        backgroundColor: "#d31515",
+                        borderRadius: 4,
+                      },
+                    ],
+                  }}
+                  options={{
+                    maintainAspectRatio: false,
+                    plugins: {
+                      legend: { display: false },
+                    },
+                    scales: {
+                      y: { beginAtZero: true },
+                    },
+                  }}
+                />
+              </div>
+            </Card.Content>
+          </Card>
+        </>
+      )}
       {error && !editor ? <p className="muted">{error}</p> : null}
       <TableToolbar
         placeholder="Search for transaction…"
@@ -409,10 +416,7 @@ export default function FinancePage() {
         <FinanceFilterButton amounts={amounts} filters={filters} onChange={setFilters} />
       </TableToolbar>
       {!filtering && page.loading && page.rows.length === 0 ? (
-        <div className="card row">
-          <Spinner />
-          <span className="muted">Loading transactions…</span>
-        </div>
+        <TableSkeleton columns={6} rows={6} label="Loading transactions" />
       ) : (
         <Table>
           <Table.ScrollContainer>

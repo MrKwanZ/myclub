@@ -1,6 +1,7 @@
 "use client";
 
 import { NotificationCentre } from "@/components/NotificationCentre";
+import { CalendarSkeleton } from "@/components/PageSkeletons";
 import { PlayerEvent, playerReplyLabel, type PlayerReply } from "@/components/PlayerEvent";
 import { api } from "@/lib/api";
 import { initialDay } from "@/lib/calendarDay";
@@ -20,7 +21,7 @@ function loadWindow(focused: CalendarDate) {
 
 export default function PlayerCalendarPage() {
   return (
-    <Suspense fallback={<p className="muted">Loading…</p>}>
+    <Suspense fallback={<CalendarSkeleton />}>
       <PlayerCalendar />
     </Suspense>
   );
@@ -30,6 +31,7 @@ function PlayerCalendar() {
   const session = useSession();
   const requestedDate = useSearchParams().get("date");
   const [ready, setReady] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [focused, setFocused] = useState<CalendarDate | null>(null);
   const [selected, setSelected] = useState("");
   const [events, setEvents] = useState<ClubEvent[]>([]);
@@ -60,9 +62,13 @@ function PlayerCalendar() {
         if (cancelled) return;
         setEvents(result.events);
         setPlayerLinked(result.playerLinked !== false);
+        setHasLoaded(true);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load the calendar.");
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Could not load the calendar.");
+          setHasLoaded(true);
+        }
       });
     return () => {
       cancelled = true;
@@ -119,7 +125,19 @@ function PlayerCalendar() {
 
   const dayEvents = (byDate.get(selected) ?? []).slice();
 
-  if (!ready || !focused) return <p className="muted">Loading…</p>;
+  if (!ready || !focused || !hasLoaded) {
+    return (
+      <>
+        <div className="page-heading">
+          <div className="page-title">
+            <h1>Events Calendar</h1>
+          </div>
+          <NotificationCentre />
+        </div>
+        <CalendarSkeleton />
+      </>
+    );
+  }
 
   const selectedDate = parseDate(selected);
 
@@ -146,72 +164,60 @@ function PlayerCalendar() {
         <NotificationCentre />
       </div>
       {error ? <p className="muted">{error}</p> : null}
-      <Calendar
-        aria-label="Club calendar"
-        className="club-calendar"
-        firstDayOfWeek="sun"
-        focusedValue={focused}
-        value={selectedDate}
-        visibleDuration={{ months: 2 }}
-        onChange={(value) => {
-          if (value && !Array.isArray(value)) setSelected(value.toString());
-        }}
-        onFocusChange={(value) => {
-          if (value) setFocused(parseDate(value.toString().slice(0, 10)));
-        }}
-      >
-        <div className="calendar-months">
-          <div className="calendar-month">
+      <div className="calendar-layout">
+        <div className="calendar-column">
+          <Calendar
+            aria-label="Club calendar"
+            className="club-calendar"
+            firstDayOfWeek="sun"
+            focusedValue={focused}
+            value={selectedDate}
+            visibleDuration={{ months: 1 }}
+            onChange={(value) => {
+              if (value && !Array.isArray(value)) setSelected(value.toString());
+            }}
+            onFocusChange={(value) => {
+              if (value) setFocused(parseDate(value.toString().slice(0, 10)));
+            }}
+          >
             <Calendar.Header>
               <Calendar.YearPickerTrigger>
                 <Calendar.YearPickerTriggerHeading />
                 <Calendar.YearPickerTriggerIndicator />
               </Calendar.YearPickerTrigger>
               <Calendar.NavButton slot="previous" />
+              <Calendar.NavButton slot="next" />
             </Calendar.Header>
             <Calendar.Grid>
               <Calendar.GridHeader>{(day) => <Calendar.HeaderCell>{day}</Calendar.HeaderCell>}</Calendar.GridHeader>
               <Calendar.GridBody>{(date) => renderCell(date)}</Calendar.GridBody>
             </Calendar.Grid>
-          </div>
-          <div className="calendar-month">
-            <Calendar.Header>
-              <Calendar.YearPickerTrigger>
-                <Calendar.YearPickerTriggerHeading offset={{ months: 1 }} />
-                <Calendar.YearPickerTriggerIndicator />
-              </Calendar.YearPickerTrigger>
-              <Calendar.NavButton slot="next" />
-            </Calendar.Header>
-            <Calendar.Grid offset={{ months: 1 }}>
-              <Calendar.GridHeader>{(day) => <Calendar.HeaderCell>{day}</Calendar.HeaderCell>}</Calendar.GridHeader>
-              <Calendar.GridBody>{(date) => renderCell(date)}</Calendar.GridBody>
-            </Calendar.Grid>
+            <Calendar.YearPickerGrid>
+              <Calendar.YearPickerGridBody>{({ year }) => <Calendar.YearPickerCell year={year} />}</Calendar.YearPickerGridBody>
+            </Calendar.YearPickerGrid>
+          </Calendar>
+          <div className="calendar-actions">
+            <Button variant="secondary" onPress={goToNextActivity}>
+              Next Activity
+            </Button>
           </div>
         </div>
-        <Calendar.YearPickerGrid>
-          <Calendar.YearPickerGridBody>{({ year }) => <Calendar.YearPickerCell year={year} />}</Calendar.YearPickerGridBody>
-        </Calendar.YearPickerGrid>
-      </Calendar>
-      <div className="calendar-actions">
-        <Button variant="secondary" onPress={goToNextActivity}>
-          Next Activity
-        </Button>
+        <section className="stack calendar-details">
+          <h2>{formatLongDate(selected)}</h2>
+          {dayEvents.length === 0 ? <p className="muted">Nothing on this day.</p> : null}
+          {playerLinked
+            ? dayEvents.map((event) => (
+                <PlayerEvent
+                  key={event.id}
+                  showLineup
+                  event={event}
+                  pending={pendingId === event.id}
+                  onReply={(status) => reply(event.id, status)}
+                />
+              ))
+            : null}
+        </section>
       </div>
-      <section className="stack">
-        <h2>{formatLongDate(selected)}</h2>
-        {dayEvents.length === 0 ? <p className="muted">Nothing on this day.</p> : null}
-        {playerLinked
-          ? dayEvents.map((event) => (
-              <PlayerEvent
-                key={event.id}
-                showLineup
-                event={event}
-                pending={pendingId === event.id}
-                onReply={(status) => reply(event.id, status)}
-              />
-            ))
-          : null}
-      </section>
     </>
   );
 }

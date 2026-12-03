@@ -1,6 +1,7 @@
 "use client";
 
 import { ChoiceMenu } from "@/components/ChoiceMenu";
+import { ShellSkeleton } from "@/components/PageSkeletons";
 import { PlayerStatusMenu } from "@/components/PlayerStatusMenu";
 import { api } from "@/lib/api";
 import { notifySignedOut, notifySignOutFailed } from "@/lib/notify";
@@ -24,7 +25,7 @@ import { useEffect, useState } from "react";
 const managerLinks = [
   { href: "/dashboard", label: "Dashboard", icon: House },
   { href: "/roster", label: "Roster", icon: Person },
-  { href: "/calendar", label: "Matches", icon: Calendar },
+  { href: "/calendar", label: "Events", icon: Calendar },
   { href: "/lineup", label: "Lineup", icon: ChartColumnStacked },
   { href: "/finance", label: "Finance", icon: CircleDollar },
   { href: "/inventory", label: "Inventory", icon: Box },
@@ -100,11 +101,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }, [session.status, session.role, session.isAdmin, playerPath, adminPath, manages, router]);
 
   if (session.status !== "in") {
-    return (
-      <main className="auth-wrap">
-        <p className="muted">Loading…</p>
-      </main>
-    );
+    return <ShellSkeleton />;
   }
 
   const mismatch =
@@ -112,11 +109,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     (manages && playerPath) ||
     (adminPath && !session.isAdmin);
   if (mismatch) {
-    return (
-      <main className="auth-wrap">
-        <p className="muted">Loading…</p>
-      </main>
-    );
+    return <ShellSkeleton />;
   }
 
   const clubs = session.user

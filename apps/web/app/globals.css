@@ -449,16 +449,28 @@ html.dark body { background: var(--canvas-soft); color: var(--ink); }
 .choice-menu { justify-self: start; width: auto; max-width: 100%; }
 .choice-menu > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* HeroUI calendar: two months side by side, otherwise default styling. */
+/* HeroUI calendar: single month with date & event details beside it. */
+.calendar-layout {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.calendar-column {
+  display: grid;
+  gap: 16px;
+  width: 280px;
+  max-width: 100%;
+  justify-items: center;
+}
 .club-calendar { width: 100%; max-width: none; container-type: normal; }
-.club-calendar .calendar-months { display: flex; flex-wrap: nowrap; gap: 32px; overflow-x: auto; }
-.club-calendar .calendar-month { flex: none; width: 252px; }
 .club-calendar:has(.calendar-year-picker__year-grid[data-open="true"]) .calendar__grid {
   opacity: 0;
   pointer-events: none;
   visibility: hidden;
 }
-.calendar-actions { display: flex; justify-content: center; }
+.calendar-actions { display: flex; justify-content: center; width: 100%; }
+.calendar-details { min-width: 0; }
 .event-card-title { display: grid; gap: 2px; }
 .event-card-title h3 { font-size: 18px; }
 .event-card-body { display: grid; gap: 4px; }
@@ -820,6 +832,8 @@ html.dark .chip-leisure { background: #3b2a66; color: #c4b5fd; }
 @media (max-width: 960px) {
   .stats, .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dash-finance-split, .play-fixtures-split { grid-template-columns: 1fr; }
+  .calendar-layout { grid-template-columns: 1fr; }
+  .calendar-column { width: 100%; max-width: 320px; }
   .lineup-layout { grid-template-columns: 1fr; gap: 24px; }
   .lineup-board-area { justify-content: center; }
   .shell { grid-template-columns: 1fr; }
@@ -847,4 +861,140 @@ html.dark .chip-leisure { background: #3b2a66; color: #c4b5fd; }
   .register-surface { padding: 16px; }
   .register-columns { flex-direction: column; }
   .register-intro { max-width: none; }
+}
+
+/* Single Shimmer Skeleton layouts */
+.skeleton-group {
+  position: relative;
+  overflow: hidden;
+}
+.skeleton-stack {
+  display: grid;
+  gap: 16px;
+}
+.skeleton-stack-sm {
+  display: grid;
+  gap: 10px;
+}
+.skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.skeleton-spread {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.skeleton-heading {
+  height: 36px;
+  width: min(260px, 60%);
+  border-radius: 8px;
+}
+.skeleton-subheading {
+  height: 24px;
+  width: min(200px, 50%);
+  border-radius: 6px;
+}
+.skeleton-line {
+  height: 14px;
+  width: 100%;
+  border-radius: 6px;
+}
+.skeleton-line-short {
+  width: 45%;
+}
+.skeleton-line-mid {
+  width: 72%;
+}
+.skeleton-figure {
+  height: 34px;
+  width: 120px;
+  border-radius: 8px;
+}
+.skeleton-button {
+  height: 38px;
+  width: 132px;
+  border-radius: 999px;
+}
+.skeleton-chip {
+  height: 24px;
+  width: 72px;
+  border-radius: 999px;
+}
+.skeleton-avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  flex: none;
+}
+.skeleton-nav-item {
+  height: 38px;
+  width: 100%;
+  border-radius: 10px;
+}
+.skeleton-chart {
+  height: 240px;
+  width: 100%;
+  border-radius: 12px;
+}
+.skeleton-doughnut {
+  width: 180px;
+  height: 180px;
+  border-radius: 999px;
+  margin: 0 auto;
+}
+.skeleton-table-grid {
+  display: grid;
+  gap: 14px;
+}
+.skeleton-table-row {
+  display: grid;
+  gap: 12px;
+  align-items: center;
+}
+.skeleton-table-cell {
+  height: 16px;
+  width: 100%;
+  border-radius: 6px;
+}
+.skeleton-table-header {
+  height: 20px;
+  width: 100%;
+  border-radius: 6px;
+}
+.skeleton-calendar-panel {
+  width: 100%;
+  display: grid;
+  gap: 14px;
+}
+.skeleton-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.skeleton-calendar-day {
+  height: 28px;
+  width: 100%;
+  border-radius: 8px;
+}
+.skeleton-event-card {
+  display: grid;
+  gap: 12px;
+}
+.skeleton-listbox {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+.skeleton-listbox-item {
+  height: 44px;
+  width: 100%;
+  border-radius: 8px;
+}
+.skeleton-input {
+  height: 40px;
+  width: 100%;
+  border-radius: 8px;
 }

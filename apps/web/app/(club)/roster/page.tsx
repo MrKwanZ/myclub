@@ -1,6 +1,7 @@
 "use client";
 
 import { NotificationCentre } from "@/components/NotificationCentre";
+import { TableSkeleton } from "@/components/PageSkeletons";
 import { PlayerFormModal } from "@/components/PlayerFormModal";
 import {
   onTableSort,
@@ -100,10 +101,7 @@ export default function RosterPage() {
         <RosterFilterButton filters={filters} onChange={setFilters} />
       </TableToolbar>
       {!filtering && page.loading && page.rows.length === 0 ? (
-        <div className="card row">
-          <Spinner />
-          <span className="muted">Loading players…</span>
-        </div>
+        <TableSkeleton columns={5} rows={6} label="Loading players" />
       ) : (
         <Table>
           <Table.ScrollContainer>

@@ -2,6 +2,7 @@
 
 import { ChoiceMenu } from "@/components/ChoiceMenu";
 import { NotificationCentre } from "@/components/NotificationCentre";
+import { TableSkeleton } from "@/components/PageSkeletons";
 import {
   InventoryFilterButton,
   onTableSort,
@@ -292,10 +293,7 @@ export default function InventoryPage() {
         <InventoryFilterButton filters={filters} rows={rows} onChange={setFilters} />
       </TableToolbar>
       {!filtering && page.loading && page.rows.length === 0 ? (
-        <div className="card row">
-          <Spinner />
-          <span className="muted">Loading inventory…</span>
-        </div>
+        <TableSkeleton columns={5} rows={6} label="Loading inventory" />
       ) : (
         <Table>
           <Table.ScrollContainer>

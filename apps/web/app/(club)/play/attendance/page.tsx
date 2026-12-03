@@ -1,5 +1,6 @@
 "use client";
 
+import { AttendanceSkeleton } from "@/components/PageSkeletons";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
@@ -10,5 +11,5 @@ export default function MyAttendanceRedirect() {
     router.replace("/play?tab=attendance");
   }, [router]);
 
-  return <p className="muted">Loading…</p>;
+  return <AttendanceSkeleton />;
 }

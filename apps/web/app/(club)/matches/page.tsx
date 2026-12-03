@@ -1,6 +1,7 @@
 "use client";
 
 import { NotificationCentre } from "@/components/NotificationCentre";
+import { MatchesSkeleton } from "@/components/PageSkeletons";
 import { api } from "@/lib/api";
 import { validateIntInput } from "@/lib/fieldValidation";
 import { notifyDanger, notifySaved } from "@/lib/notify";
@@ -18,6 +19,7 @@ type ScoreFieldErrors = {
 export default function MatchesPage() {
   const session = useSession();
   const [events, setEvents] = useState<ClubEvent[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -25,13 +27,17 @@ export default function MatchesPage() {
     if (!session.token || !session.clubId) return;
     const result = await api.events(session.token, session.clubId, { type: "match" });
     setEvents(result.events);
+    setLoaded(true);
   }, [session.token, session.clubId]);
 
   useEffect(() => {
     if (session.status !== "in" || !managesClub(session.role)) return;
     let cancelled = false;
     load().catch((err: unknown) => {
-      if (!cancelled) setError(err instanceof Error ? err.message : "Could not load matches.");
+      if (!cancelled) {
+        setError(err instanceof Error ? err.message : "Could not load matches.");
+        setLoaded(true);
+      }
     });
     return () => {
       cancelled = true;
@@ -53,23 +59,29 @@ export default function MatchesPage() {
       </div>
       <section className="stack">
         <h2>Still to play</h2>
-        {open.length === 0 ? <p className="muted">No matches are waiting for a score.</p> : null}
-        {open.map((match) => (
-          <ScoreForm
-            key={match.id}
-            match={match}
-            onSaved={async () => {
-              setNotice("Result saved.");
-              setError(null);
-              notifySaved();
-              await load();
-            }}
-            onError={(message) => {
-              setError(message);
-              notifyDanger(message);
-            }}
-          />
-        ))}
+        {!loaded ? (
+          <MatchesSkeleton />
+        ) : (
+          <>
+            {open.length === 0 ? <p className="muted">No matches are waiting for a score.</p> : null}
+            {open.map((match) => (
+              <ScoreForm
+                key={match.id}
+                match={match}
+                onSaved={async () => {
+                  setNotice("Result saved.");
+                  setError(null);
+                  notifySaved();
+                  await load();
+                }}
+                onError={(message) => {
+                  setError(message);
+                  notifyDanger(message);
+                }}
+              />
+            ))}
+          </>
+        )}
       </section>
       <section className="card table-wrap">
         <h2>History</h2>

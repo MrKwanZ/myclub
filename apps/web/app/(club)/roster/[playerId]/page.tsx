@@ -1,6 +1,7 @@
 "use client";
 
 import { NotificationCentre } from "@/components/NotificationCentre";
+import { PlayerDetailSkeleton } from "@/components/PageSkeletons";
 import { PlayerFormModal } from "@/components/PlayerFormModal";
 import { api } from "@/lib/api";
 import { validateWithSchema } from "@/lib/fieldValidation";
@@ -20,7 +21,6 @@ import {
   Label,
   Link,
   Modal,
-  Spinner,
   TextField,
 } from "@heroui/react";
 import { useParams, useRouter } from "next/navigation";
@@ -191,10 +191,7 @@ export default function PlayerDetailPage() {
       {error ? <p className="banner">{error}</p> : null}
 
       {loading && !player ? (
-        <div className="card row">
-          <Spinner />
-          <span className="muted">Loading player…</span>
-        </div>
+        <PlayerDetailSkeleton />
       ) : player ? (
         <Card>
           <Card.Header>

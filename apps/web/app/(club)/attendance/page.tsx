@@ -2,6 +2,7 @@
 
 import { Field } from "@/components/Field";
 import { NotificationCentre } from "@/components/NotificationCentre";
+import { AttendanceSkeleton } from "@/components/PageSkeletons";
 import { api } from "@/lib/api";
 import { notifyDanger, notifySaved } from "@/lib/notify";
 import { useSession } from "@/lib/session";
@@ -28,6 +29,7 @@ function preferredEvent(events: ClubEvent[]) {
 export default function AttendancePage() {
   const session = useSession();
   const [events, setEvents] = useState<ClubEvent[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [eventId, setEventId] = useState<string | null>(null);
   const [rows, setRows] = useState<AttendanceRow[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -46,9 +48,13 @@ export default function AttendancePage() {
         setEventId((current) =>
           current && result.events.some((event) => event.id === current) ? current : preferredEvent(result.events),
         );
+        setLoaded(true);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load sessions.");
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Could not load sessions.");
+          setLoaded(true);
+        }
       });
     return () => {
       cancelled = true;
@@ -109,7 +115,9 @@ export default function AttendancePage() {
         </div>
         <NotificationCentre />
       </div>
-      {events.length === 0 ? (
+      {!loaded ? (
+        <AttendanceSkeleton />
+      ) : events.length === 0 ? (
         <p className="muted">Add a training or match on the calendar first.</p>
       ) : (
         <section className="card stack">

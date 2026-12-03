@@ -2,6 +2,7 @@
 
 import { LineupPitch, downloadLineupAsImage } from "@/components/LineupPitch";
 import { NotificationCentre } from "@/components/NotificationCentre";
+import { ListBoxSkeleton } from "@/components/PageSkeletons";
 import { api } from "@/lib/api";
 import { notifyDanger, notifySaved } from "@/lib/notify";
 import { useSession } from "@/lib/session";
@@ -247,18 +248,15 @@ export default function LineupPage() {
         <aside className="lineup-sidebar">
           <div className="lineup-section">
             <Label className="lineup-section-label">Player</Label>
+            {loading ? (
+              <ListBoxSkeleton rows={5} />
+            ) : (
             <Surface
               className={`lineup-surface${lineupError ? " lineup-surface-invalid" : ""}`}
               data-invalid={lineupError ? "true" : undefined}
               data-testid="lineup-player-surface"
               variant="default"
             >
-              {loading ? (
-                <div className="lineup-loading">
-                  <Spinner size="sm" />
-                  <span className="muted">Loading players…</span>
-                </div>
-              ) : (
                 <Virtualizer layout={ListLayout} layoutOptions={PLAYER_LIST_LAYOUT_OPTIONS}>
                   <ListBox
                     aria-invalid={lineupError ? true : undefined}
@@ -285,8 +283,8 @@ export default function LineupPage() {
                     )}
                   </ListBox>
                 </Virtualizer>
-              )}
             </Surface>
+            )}
             {lineupError ? <ErrorMessage className="lineup-error-msg">{lineupError}</ErrorMessage> : null}
           </div>
 
@@ -375,10 +373,7 @@ export default function LineupPage() {
             </Modal.Header>
             <Modal.Body>
               {loadingMatches ? (
-                <div className="lineup-loading">
-                  <Spinner size="sm" />
-                  <span className="muted">Loading incoming matches…</span>
-                </div>
+                <ListBoxSkeleton rows={3} />
               ) : (
                 <Form className="stack" onSubmit={onSaveMatchdayLineup}>
                   <Select

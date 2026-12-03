@@ -1,6 +1,11 @@
 "use client";
 
 import { NotificationCentre } from "@/components/NotificationCentre";
+import {
+  PlayerDataSkeleton,
+  PlayerFixturesSkeleton,
+  PlayerPastResultsSkeleton,
+} from "@/components/PageSkeletons";
 import { PlayerEvent, playerReplyLabel, type PlayerReply } from "@/components/PlayerEvent";
 import { api } from "@/lib/api";
 import { notifyDanger, notifyMaybeReminder, notifyReplied } from "@/lib/notify";
@@ -18,7 +23,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 
 export default function PlayerDashboardPage() {
   return (
-    <Suspense fallback={<p className="muted">Loading…</p>}>
+    <Suspense fallback={<PlayerFixturesSkeleton />}>
       <PlayerDashboard />
     </Suspense>
   );
@@ -124,7 +129,7 @@ function PlayerDashboard() {
         <h2 id="play-fixtures-heading">Fixtures</h2>
         <div className="play-fixtures-split">
           <div className="event-list">
-            {!loaded ? <p className="muted">Loading…</p> : null}
+            {!loaded ? <PlayerFixturesSkeleton /> : null}
             {loaded && playerLinked && events.length === 0 ? (
               <p className="muted">Nothing scheduled.</p>
             ) : null}
@@ -148,7 +153,7 @@ function PlayerDashboard() {
               <Card.Title>Past Results</Card.Title>
             </Card.Header>
             <Card.Content>
-              {!loaded ? <p className="muted">Loading…</p> : null}
+              {!loaded ? <PlayerPastResultsSkeleton /> : null}
               {loaded && recentMatches.length === 0 ? (
                 <p className="muted">No results yet.</p>
               ) : null}
@@ -175,6 +180,9 @@ function PlayerDashboard() {
 
       <section className="dash-section" id="my-club-data" aria-labelledby="play-data-heading">
         <h2 id="play-data-heading">My Club Data</h2>
+        {!loaded ? (
+          <PlayerDataSkeleton />
+        ) : (
         <div className="play-data-grid">
           <Card>
             <Card.Header>
@@ -218,6 +226,7 @@ function PlayerDashboard() {
             </Card.Content>
           </Card>
         </div>
+        )}
       </section>
     </div>
   );

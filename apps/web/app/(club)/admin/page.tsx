@@ -2,6 +2,7 @@
 
 import { ChoiceMenu } from "@/components/ChoiceMenu";
 import { NotificationCentre } from "@/components/NotificationCentre";
+import { TableSkeleton } from "@/components/PageSkeletons";
 import { api } from "@/lib/api";
 import { validateWithSchema } from "@/lib/fieldValidation";
 import { notifyDanger, notifyDeleted, notifySaved, notifyZod } from "@/lib/notify";
@@ -309,10 +310,7 @@ export default function AdminPage() {
       </div>
       {error ? <p className="muted">{error}</p> : null}
       {!ready ? (
-        <div className="card row">
-          <Spinner />
-          <span className="muted">Loading records…</span>
-        </div>
+        <TableSkeleton columns={6} rows={6} label="Loading records" />
       ) : (
         <Tabs defaultSelectedKey="users">
           <Tabs.ListContainer>

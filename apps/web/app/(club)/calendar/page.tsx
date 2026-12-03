@@ -3,6 +3,7 @@
 import { ChoiceMenu } from "@/components/ChoiceMenu";
 import { ShowLineupButton } from "@/components/LineupPreviewModal";
 import { NotificationCentre } from "@/components/NotificationCentre";
+import { CalendarSkeleton } from "@/components/PageSkeletons";
 import { api } from "@/lib/api";
 import { initialDay } from "@/lib/calendarDay";
 import {
@@ -68,7 +69,7 @@ function loadWindow(focused: CalendarDate) {
 
 export default function CalendarPage() {
   return (
-    <Suspense fallback={<p className="muted">Loading…</p>}>
+    <Suspense fallback={<CalendarSkeleton />}>
       <ManagerCalendar />
     </Suspense>
   );
@@ -78,6 +79,7 @@ function ManagerCalendar() {
   const session = useSession();
   const requestedDate = useSearchParams().get("date");
   const [ready, setReady] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [focused, setFocused] = useState<CalendarDate | null>(null);
   const [selected, setSelected] = useState("");
   const [events, setEvents] = useState<ClubEvent[]>([]);
@@ -105,10 +107,16 @@ function ManagerCalendar() {
     api
       .events(token, clubId, { from, to })
       .then((result) => {
-        if (!cancelled) setEvents(result.events);
+        if (!cancelled) {
+          setEvents(result.events);
+          setHasLoaded(true);
+        }
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load the calendar.");
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Could not load the calendar.");
+          setHasLoaded(true);
+        }
       });
     return () => {
       cancelled = true;
@@ -147,8 +155,24 @@ function ManagerCalendar() {
 
   const dayEvents = (byDate.get(selected) ?? []).slice();
 
-  if (!ready || !focused) {
-    return <p className="muted">Loading…</p>;
+  if (!ready || !focused || !hasLoaded) {
+    return (
+      <>
+        <div className="page-heading">
+          <div className="page-title">
+            <h1>Incoming Events</h1>
+          </div>
+          <div className="page-actions">
+            <NotificationCentre />
+            <Button variant="primary" isDisabled>
+              <Icon data={Plus} size={16} />
+              New Event
+            </Button>
+          </div>
+        </div>
+        <CalendarSkeleton />
+      </>
+    );
   }
 
   const selectedDate = parseDate(selected);
@@ -181,76 +205,64 @@ function ManagerCalendar() {
           </Button>
         </div>
       </div>
-      <Calendar
-        aria-label="Club calendar"
-        className="club-calendar"
-        firstDayOfWeek="sun"
-        focusedValue={focused}
-        value={selectedDate}
-        visibleDuration={{ months: 2 }}
-        onChange={(value) => {
-          if (value && !Array.isArray(value)) setSelected(value.toString());
-        }}
-        onFocusChange={(value) => {
-          if (value) setFocused(parseDate(value.toString().slice(0, 10)));
-        }}
-      >
-        <div className="calendar-months">
-          <div className="calendar-month">
+      <div className="calendar-layout">
+        <div className="calendar-column">
+          <Calendar
+            aria-label="Club calendar"
+            className="club-calendar"
+            firstDayOfWeek="sun"
+            focusedValue={focused}
+            value={selectedDate}
+            visibleDuration={{ months: 1 }}
+            onChange={(value) => {
+              if (value && !Array.isArray(value)) setSelected(value.toString());
+            }}
+            onFocusChange={(value) => {
+              if (value) setFocused(parseDate(value.toString().slice(0, 10)));
+            }}
+          >
             <Calendar.Header>
               <Calendar.YearPickerTrigger>
                 <Calendar.YearPickerTriggerHeading />
                 <Calendar.YearPickerTriggerIndicator />
               </Calendar.YearPickerTrigger>
               <Calendar.NavButton slot="previous" />
+              <Calendar.NavButton slot="next" />
             </Calendar.Header>
             <Calendar.Grid>
               <Calendar.GridHeader>{(day) => <Calendar.HeaderCell>{day}</Calendar.HeaderCell>}</Calendar.GridHeader>
               <Calendar.GridBody>{(date) => renderCell(date)}</Calendar.GridBody>
             </Calendar.Grid>
-          </div>
-          <div className="calendar-month">
-            <Calendar.Header>
-              <Calendar.YearPickerTrigger>
-                <Calendar.YearPickerTriggerHeading offset={{ months: 1 }} />
-                <Calendar.YearPickerTriggerIndicator />
-              </Calendar.YearPickerTrigger>
-              <Calendar.NavButton slot="next" />
-            </Calendar.Header>
-            <Calendar.Grid offset={{ months: 1 }}>
-              <Calendar.GridHeader>{(day) => <Calendar.HeaderCell>{day}</Calendar.HeaderCell>}</Calendar.GridHeader>
-              <Calendar.GridBody>{(date) => renderCell(date)}</Calendar.GridBody>
-            </Calendar.Grid>
+            <Calendar.YearPickerGrid>
+              <Calendar.YearPickerGridBody>{({ year }) => <Calendar.YearPickerCell year={year} />}</Calendar.YearPickerGridBody>
+            </Calendar.YearPickerGrid>
+          </Calendar>
+          <div className="calendar-actions">
+            <Button variant="secondary" onPress={goToNextActivity}>
+              Next Activity
+            </Button>
           </div>
         </div>
-        <Calendar.YearPickerGrid>
-          <Calendar.YearPickerGridBody>{({ year }) => <Calendar.YearPickerCell year={year} />}</Calendar.YearPickerGridBody>
-        </Calendar.YearPickerGrid>
-      </Calendar>
-      <div className="calendar-actions">
-        <Button variant="secondary" onPress={goToNextActivity}>
-          Next Activity
-        </Button>
+        <section className="stack calendar-details">
+          <h2>{formatLongDate(selected)}</h2>
+          {dayEvents.length === 0 ? <p className="muted">Nothing on this day yet.</p> : null}
+          {dayEvents.map((event) => (
+            <DayEvent
+              key={event.id}
+              event={event}
+              onSaved={async () => {
+                setNotice("Saved.");
+                notifySaved();
+                await reload();
+              }}
+              onError={(message) => {
+                setError(message);
+                notifyDanger(message);
+              }}
+            />
+          ))}
+        </section>
       </div>
-      <section className="stack">
-        <h2>{formatLongDate(selected)}</h2>
-        {dayEvents.length === 0 ? <p className="muted">Nothing on this day yet.</p> : null}
-        {dayEvents.map((event) => (
-          <DayEvent
-            key={event.id}
-            event={event}
-            onSaved={async () => {
-              setNotice("Saved.");
-              notifySaved();
-              await reload();
-            }}
-            onError={(message) => {
-              setError(message);
-              notifyDanger(message);
-            }}
-          />
-        ))}
-      </section>
       <Modal.Backdrop isOpen={eventOpen} onOpenChange={setEventOpen}>
         <Modal.Container>
           <Modal.Dialog>
