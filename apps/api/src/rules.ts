@@ -7,7 +7,7 @@ import {
   type EventType,
   type MatchLineup,
 } from "@myclub/shared";
-import type { Event } from "@prisma/client";
+import type { Event, PrismaClient } from "@prisma/client";
 import { prisma } from "./db";
 import { isoFromDb, moneyToString, todayUtc, utcDate } from "./dates";
 import { HttpError } from "./http";
@@ -56,13 +56,13 @@ export function normalizeEvent(input: EventShape): EventShape {
   return { ...input, opponent, result };
 }
 
-export async function syncEventAttendance(eventId: string, clubId: string) {
-  const players = await prisma.player.findMany({
+export async function syncEventAttendance(eventId: string, clubId: string, db: PrismaClient = prisma) {
+  const players = await db.player.findMany({
     where: { clubId, status: { in: ["active", "injured"] } },
     select: { id: true },
   });
   if (players.length === 0) return;
-  await prisma.attendance.createMany({
+  await db.attendance.createMany({
     data: players.map((player) => ({
       clubId,
       playerId: player.id,
@@ -73,13 +73,13 @@ export async function syncEventAttendance(eventId: string, clubId: string) {
   });
 }
 
-export async function syncPlayerAttendance(playerId: string, clubId: string) {
-  const events = await prisma.event.findMany({
+export async function syncPlayerAttendance(playerId: string, clubId: string, db: PrismaClient = prisma) {
+  const events = await db.event.findMany({
     where: { clubId, date: { gte: todayUtc() } },
     select: { id: true },
   });
   if (events.length === 0) return;
-  await prisma.attendance.createMany({
+  await db.attendance.createMany({
     data: events.map((event) => ({
       clubId,
       playerId,
@@ -90,8 +90,8 @@ export async function syncPlayerAttendance(playerId: string, clubId: string) {
   });
 }
 
-export async function dropFutureUnanswered(playerId: string) {
-  await prisma.attendance.deleteMany({
+export async function dropFutureUnanswered(playerId: string, db: PrismaClient = prisma) {
+  await db.attendance.deleteMany({
     where: {
       playerId,
       status: "unanswered",
@@ -100,8 +100,8 @@ export async function dropFutureUnanswered(playerId: string) {
   });
 }
 
-export async function clubBalance(clubId: string) {
-  const rows = await prisma.transaction.findMany({
+export async function clubBalance(clubId: string, db: PrismaClient = prisma) {
+  const rows = await db.transaction.findMany({
     where: { clubId },
     select: { type: true, amount: true },
   });
@@ -113,7 +113,7 @@ export async function clubBalance(clubId: string) {
   return (cents / 100).toFixed(2);
 }
 
-export async function dashboardFor(clubId: string) {
+export async function dashboardFor(clubId: string, db: PrismaClient = prisma) {
   const today = localISODate();
   const from = utcDate(addDays(today, -29));
   const todayDate = utcDate(today);
@@ -123,21 +123,21 @@ export async function dashboardFor(clubId: string) {
 
   const [playerCount, attendanceRows, results, balance, upcoming, transactions, scorers, assists, injured, pastResults] =
     await Promise.all([
-    prisma.player.count({ where: { clubId, status: { not: "left" } } }),
-    prisma.attendance.findMany({
+    db.player.count({ where: { clubId, status: { not: "left" } } }),
+    db.attendance.findMany({
       where: {
         status: { in: ["present", "absent", "maybe", "late"] },
         event: { clubId, date: { gte: from, lte: todayDate } },
       },
       select: { status: true },
     }),
-    prisma.event.groupBy({
+    db.event.groupBy({
       by: ["result"],
       where: { clubId, type: "match", result: { not: null }, date: { gte: yearStart, lte: yearEnd } },
       _count: { _all: true },
     }),
-    clubBalance(clubId),
-    prisma.event.findMany({
+    clubBalance(clubId, db),
+    db.event.findMany({
       where: {
         clubId,
         date: { gte: todayDate },
@@ -146,25 +146,25 @@ export async function dashboardFor(clubId: string) {
       orderBy: [{ date: "asc" }, { startTime: "asc" }],
       take: 8,
     }),
-    prisma.transaction.findMany({ where: { clubId }, select: { type: true, amount: true } }),
-    prisma.player.findMany({
+    db.transaction.findMany({ where: { clubId }, select: { type: true, amount: true } }),
+    db.player.findMany({
       where: { clubId, status: { not: "left" }, goals: { gt: 0 } },
       orderBy: [{ goals: "desc" }, { name: "asc" }],
       take: 3,
       select: { id: true, name: true, goals: true },
     }),
-    prisma.player.findMany({
+    db.player.findMany({
       where: { clubId, status: { not: "left" }, assists: { gt: 0 } },
       orderBy: [{ assists: "desc" }, { name: "asc" }],
       take: 3,
       select: { id: true, name: true, assists: true },
     }),
-    prisma.player.findMany({
+    db.player.findMany({
       where: { clubId, status: "injured" },
       orderBy: { name: "asc" },
       select: { id: true, name: true, injuryArea: true, expectedReturnDate: true },
     }),
-    prisma.event.findMany({
+    db.event.findMany({
       where: { clubId, type: "match", result: { not: null } },
       orderBy: [{ date: "desc" }, { startTime: "desc" }],
       take: 8,

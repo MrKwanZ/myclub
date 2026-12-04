@@ -42,10 +42,12 @@ npm workspaces. Shared request shapes live in `packages/shared`.
 
 | Path | Role |
 | --- | --- |
-| `apps/api` | Hono API, Prisma, PostgreSQL |
+| `apps/api` | NestJS (`@nestjs/platform-express`) API, Prisma, PostgreSQL |
 | `apps/web` | Next.js app for managers and players. Interface icons come from lucide-react. |
 | `apps/mobile` | Expo app for players |
 | `packages/shared` | Zod schemas, labels, and date helpers |
+
+The backend in `apps/api/src` is organized into modular NestJS feature modules (`auth`, `me`, `clubs`, `players`, `events`, `transactions`, `inventory`, `admin`) with a global `PrismaModule`, shared `ZodValidationPipe` reusing `@myclub/shared` schemas, HMAC/RBAC guards (`AuthGuard`, `ClubMemberGuard`, `ClubManagerGuard`, `AdminGuard`), a shared multipart image upload helper, and a global `ApiExceptionFilter` preserving the `{ error: string }` response format.
 
 | Script | What it does |
 | --- | --- |
@@ -53,6 +55,8 @@ npm workspaces. Shared request shapes live in `packages/shared`.
 | `npm run dev:web` | Web app on http://localhost:3000 |
 | `npm run dev:mobile` | Expo dev server |
 | `npm run db:migrate` | Apply Prisma migrations |
+| `npm test -w @myclub/api` | Run NestJS API unit and integration tests |
+| `npm test -w @myclub/shared` | Run shared schema and domain helper tests |
 | `npm run typecheck` | Typecheck shared, API, web, and mobile |
 
 ## Requirements

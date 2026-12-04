@@ -6,21 +6,31 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
+    "test": "tsx --test \"src/**/*.test.ts\"",
     "db:migrate": "prisma migrate deploy",
     "db:dev": "prisma migrate dev",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate"
   },
   "dependencies": {
-    "@hono/node-server": "^1.19.6",
     "@myclub/shared": "*",
+    "@nestjs/common": "^11.1.9",
+    "@nestjs/core": "^11.1.9",
+    "@nestjs/platform-express": "^11.1.9",
     "@prisma/client": "^6.19.3",
-    "hono": "^4.10.4",
+    "multer": "^2.0.2",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@nestjs/testing": "^11.1.9",
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.0.0",
     "@types/node": "^24.9.1",
+    "@types/supertest": "^6.0.3",
     "prisma": "^6.19.3",
+    "supertest": "^7.1.4",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3"
   }
