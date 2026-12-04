@@ -45,7 +45,7 @@ test.describe("Manager Roster & Player Account Linking", () => {
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Name").fill("Marco Striker");
     await dialog.getByLabel("Shirt number").fill("99");
-    await dialog.getByLabel("Goals").fill("7");
+    await dialog.locator('input[name="goals"]').fill("7");
     await dialog.getByLabel("Assists").fill("3");
     await dialog.getByRole("button", { name: "Create Player" }).click();
 

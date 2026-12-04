@@ -225,6 +225,15 @@ function PlayerDashboard() {
               </div>
             </Card.Content>
           </Card>
+
+          <Card className="wide" data-testid="player-performance-goals">
+            <Card.Header>
+              <Card.Title>Performance Goals</Card.Title>
+            </Card.Header>
+            <Card.Content>
+              <p className="player-comment-text">{summary?.performanceGoals || "–"}</p>
+            </Card.Content>
+          </Card>
         </div>
         )}
       </section>

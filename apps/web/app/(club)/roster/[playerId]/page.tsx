@@ -9,7 +9,7 @@ import { validateWithSchema } from "@/lib/fieldValidation";
 import { notifyDanger, notifyDeleted, notifySaved, notifyZod } from "@/lib/notify";
 import { useSession } from "@/lib/session";
 import { canonicalPosition, formatDayMonth, managesClub, playerAccountSchema, playerStatusLabel, type PlayerDetail } from "@myclub/shared";
-import { EllipsisVertical, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, EllipsisVertical, Pencil, Trash2 } from "lucide-react";
 import {
   Button,
   Card,
@@ -19,7 +19,6 @@ import {
   Form,
   Input,
   Label,
-  Link,
   Modal,
   TextField,
 } from "@heroui/react";
@@ -157,7 +156,10 @@ export default function PlayerDetailPage() {
   return (
     <>
       <div className="page-heading">
-        <Link href="/roster">Back to Roster</Link>
+        <Button variant="tertiary" onPress={() => router.push("/roster")}>
+          <ArrowLeft size={16} />
+          Back to Roster
+        </Button>
         <div className="page-actions">
           <NotificationCentre />
           {player ? (
@@ -193,68 +195,88 @@ export default function PlayerDetailPage() {
       {loading && !player ? (
         <PlayerDetailSkeleton />
       ) : player ? (
-        <Card>
-          <Card.Header>
-            <div className="player-header-row">
-              <h1>{player.name}</h1>
-              <Chip color={statusColor(player.status)} size="sm" variant="soft">
-                {playerStatusLabel(player.status)}
-              </Chip>
-            </div>
-            <h2 className="muted">{position || "No position"}</h2>
-          </Card.Header>
-          <Card.Content>
-            <div className="player-info-grid">
-              <InfoItem label="Shirt number" value={player.shirtNumber ?? "–"} />
-              <InfoItem label="Goals" value={player.goals} />
-              <InfoItem label="Assists" value={player.assists} />
-              <InfoItem label="Yellow cards" value={player.yellowCards} />
-              <InfoItem label="Red cards" value={player.redCards} />
-              <InfoItem label="Played minutes" value={player.playedMinutes} />
-              <InfoItem label="Attendance" value={`${player.attendanceRate}%`} />
-              <InfoItem
-                label="Login"
-                value={
-                  <div className="row">
-                    <span>{player.accountEmail ?? "No login"}</span>
-                    {player.accountEmail ? null : (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onPress={() => {
-                          setShowAccountForm((prev) => !prev);
-                          setAccountEmail("");
-                          setAccountPassword("");
-                          setAccountErrors({});
-                        }}
-                      >
-                        Create login
-                      </Button>
-                    )}
-                  </div>
-                }
-              />
-              {isGoalkeeper ? (
-                <>
-                  <InfoItem label="Saves" value={player.saves} />
-                  <InfoItem label="Save percentage" value={`${player.savePercentage}%`} />
-                </>
-              ) : null}
-              {player.status === "injured" ? (
+        <div className="player-detail-cards">
+          <Card>
+            <Card.Header>
+              <div className="player-header-row">
+                <h1>{player.name}</h1>
+                <Chip color={statusColor(player.status)} size="sm" variant="soft">
+                  {playerStatusLabel(player.status)}
+                </Chip>
+              </div>
+              <h2 className="muted">{position || "No position"}</h2>
+            </Card.Header>
+            <Card.Content>
+              <div className="player-info-grid">
+                <InfoItem label="Shirt number" value={player.shirtNumber ?? "–"} />
+                <InfoItem label="Goals" value={player.goals} />
+                <InfoItem label="Assists" value={player.assists} />
+                <InfoItem label="Yellow cards" value={player.yellowCards} />
+                <InfoItem label="Red cards" value={player.redCards} />
+                <InfoItem label="Played minutes" value={player.playedMinutes} />
+                <InfoItem label="Attendance" value={`${player.attendanceRate}%`} />
                 <InfoItem
-                  label="Expected return date"
-                  value={player.expectedReturnDate ? formatDayMonth(player.expectedReturnDate) : "–"}
+                  label="Login"
+                  value={
+                    <div className="row">
+                      <span>{player.accountEmail ?? "No login"}</span>
+                      {player.accountEmail ? null : (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onPress={() => {
+                            setShowAccountForm((prev) => !prev);
+                            setAccountEmail("");
+                            setAccountPassword("");
+                            setAccountErrors({});
+                          }}
+                        >
+                          Create login
+                        </Button>
+                      )}
+                    </div>
+                  }
                 />
-              ) : null}
-              {player.status === "left" ? (
-                <>
-                  <InfoItem label="Leave from" value={player.leaveStart ? formatDayMonth(player.leaveStart) : "–"} />
-                  <InfoItem label="Leave until" value={player.leaveEnd ? formatDayMonth(player.leaveEnd) : "–"} />
-                </>
-              ) : null}
-            </div>
-          </Card.Content>
-        </Card>
+                {isGoalkeeper ? (
+                  <>
+                    <InfoItem label="Saves" value={player.saves} />
+                    <InfoItem label="Save percentage" value={`${player.savePercentage}%`} />
+                  </>
+                ) : null}
+                {player.status === "injured" ? (
+                  <InfoItem
+                    label="Expected return date"
+                    value={player.expectedReturnDate ? formatDayMonth(player.expectedReturnDate) : "–"}
+                  />
+                ) : null}
+                {player.status === "left" ? (
+                  <>
+                    <InfoItem label="Leave from" value={player.leaveStart ? formatDayMonth(player.leaveStart) : "–"} />
+                    <InfoItem label="Leave until" value={player.leaveEnd ? formatDayMonth(player.leaveEnd) : "–"} />
+                  </>
+                ) : null}
+              </div>
+            </Card.Content>
+          </Card>
+
+          <Card data-testid="player-comment-card">
+            <Card.Header>
+              <Card.Title>Player Comment</Card.Title>
+            </Card.Header>
+            <Card.Content>
+              <div className="player-comment-flex">
+                <div className="player-comment-field" data-testid="player-detail-comments">
+                  <span className="eyebrow">Comments</span>
+                  <p className="player-comment-text">{player.comments || "–"}</p>
+                </div>
+                <div className="player-comment-field" data-testid="player-detail-goals">
+                  <span className="eyebrow">Performance Goals</span>
+                  <p className="player-comment-text">{player.performanceGoals || "–"}</p>
+                </div>
+              </div>
+            </Card.Content>
+          </Card>
+        </div>
       ) : null}
 
       {showAccountForm && player ? (

@@ -182,6 +182,8 @@ const shirtNumberSchema = z
   .optional();
 
 const injuryAreaSchema = z.string().trim().max(80, "Injury area is too long.");
+const playerCommentsSchema = z.string().trim().max(4000, "Comments are too long.");
+const playerGoalsSchema = z.string().trim().max(4000, "Goals are too long.");
 
 function refineLeaveRange(
   start: string | null | undefined,
@@ -213,6 +215,8 @@ export const playerWriteSchema = z
     redCards: z.number().int().min(0).max(999).optional().default(0),
     playedMinutes: z.number().int().min(0).max(99999).optional().default(0),
     saves: z.number().int().min(0).max(9999).optional().default(0),
+    comments: playerCommentsSchema.optional().default(""),
+    performanceGoals: playerGoalsSchema.optional().default(""),
     injuryArea: injuryAreaSchema.optional().default(""),
     expectedReturnDate: dateSchema.nullable().optional(),
     leaveStart: dateSchema.nullable().optional(),
@@ -238,6 +242,8 @@ export const playerPatchSchema = z
     redCards: z.number().int().min(0).max(999).optional(),
     playedMinutes: z.number().int().min(0).max(99999).optional(),
     saves: z.number().int().min(0).max(9999).optional(),
+    comments: playerCommentsSchema.optional(),
+    performanceGoals: playerGoalsSchema.optional(),
     injuryArea: injuryAreaSchema.optional(),
     expectedReturnDate: dateSchema.nullable().optional(),
     leaveStart: dateSchema.nullable().optional(),
@@ -567,6 +573,8 @@ export interface Player {
   redCards: number;
   playedMinutes: number;
   saves: number;
+  comments: string;
+  performanceGoals: string;
   injuryArea: string;
   expectedReturnDate: string | null;
   leaveStart: string | null;
@@ -678,6 +686,8 @@ export interface PlayerSummary {
   saves: number;
   savePercentage: number;
   isGoalkeeper: boolean;
+  comments: string;
+  performanceGoals: string;
 }
 
 export interface Transaction {

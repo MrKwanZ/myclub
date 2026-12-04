@@ -13,7 +13,7 @@ import {
   type Player,
 } from "@myclub/shared";
 import { ResponsiveModalContainer } from "@/components/ResponsiveModal";
-import { Calendar, DateField, DatePicker, DateRangePicker, FieldError, Form, Input, Label, Modal, NumberField, RangeCalendar, TextField, Button } from "@heroui/react";
+import { Calendar, DateField, DatePicker, DateRangePicker, FieldError, Form, Input, Label, Modal, NumberField, RangeCalendar, TextArea, TextField, Button } from "@heroui/react";
 import { parseDate, type CalendarDate, type DateValue } from "@internationalized/date";
 import { useEffect, useState } from "react";
 
@@ -29,6 +29,8 @@ export type PlayerForm = {
   redCards: number;
   playedMinutes: number;
   saves: number;
+  comments: string;
+  performanceGoals: string;
   injuryArea: string;
   expectedReturnDate: string;
   leaveStart: string;
@@ -47,6 +49,8 @@ export const emptyPlayerForm: PlayerForm = {
   redCards: 0,
   playedMinutes: 0,
   saves: 0,
+  comments: "",
+  performanceGoals: "",
   injuryArea: "",
   expectedReturnDate: "",
   leaveStart: "",
@@ -69,6 +73,8 @@ export function formFromPlayer(player: Player): PlayerForm {
     redCards: player.redCards ?? 0,
     playedMinutes: player.playedMinutes ?? 0,
     saves: player.saves ?? 0,
+    comments: player.comments ?? "",
+    performanceGoals: player.performanceGoals ?? "",
     injuryArea: player.injuryArea,
     expectedReturnDate: player.expectedReturnDate ?? "",
     leaveStart: player.leaveStart ?? "",
@@ -86,6 +92,8 @@ export type PlayerFieldKey =
   | "redCards"
   | "playedMinutes"
   | "saves"
+  | "comments"
+  | "performanceGoals"
   | "injuryArea"
   | "expectedReturnDate"
   | "leaveStart"
@@ -134,6 +142,10 @@ export function validatePlayerField(field: PlayerFieldKey, input: PlayerForm): s
     case "saves":
       if (canonicalPosition(input.position) !== "Goalkeeper") return null;
       return validateNonNegInt(input.saves, "Saves", 9999);
+    case "comments":
+      return input.comments.trim().length > 4000 ? "Comments are too long." : null;
+    case "performanceGoals":
+      return input.performanceGoals.trim().length > 4000 ? "Goals are too long." : null;
     case "injuryArea":
       if (input.status !== "injured") return null;
       if (!input.injuryArea.trim()) return "Injury Area is required.";
@@ -185,6 +197,8 @@ export function parsePlayerForm(input: PlayerForm) {
     redCards: Number.isFinite(input.redCards) ? input.redCards : 0,
     playedMinutes: Number.isFinite(input.playedMinutes) ? input.playedMinutes : 0,
     saves: isGoalkeeper && Number.isFinite(input.saves) ? input.saves : 0,
+    comments: input.comments,
+    performanceGoals: input.performanceGoals,
     injuryArea: injured ? input.injuryArea : "",
     expectedReturnDate: injured && input.expectedReturnDate ? input.expectedReturnDate : null,
     leaveStart: input.status === "left" && input.leaveStart ? input.leaveStart : null,
@@ -243,6 +257,8 @@ export function PlayerFormModal({
       "redCards",
       "playedMinutes",
       "saves",
+      "comments",
+      "performanceGoals",
       "injuryArea",
       "expectedReturnDate",
       "leaveStart",
@@ -543,6 +559,38 @@ export function PlayerFormModal({
                   }}
                 />
               ) : null}
+              <TextField
+                className="wide"
+                name="comments"
+                isInvalid={Boolean(fieldErrors.comments)}
+                value={form.comments}
+                onChange={(value) => {
+                  const next = { ...form, comments: value };
+                  setForm(next);
+                  if (fieldErrors.comments) updateFieldError("comments", validatePlayerField("comments", next));
+                }}
+                onBlur={() => updateFieldError("comments", validatePlayerField("comments", form))}
+              >
+                <Label>Comments</Label>
+                <TextArea />
+                <FieldError>{fieldErrors.comments}</FieldError>
+              </TextField>
+              <TextField
+                className="wide"
+                name="performanceGoals"
+                isInvalid={Boolean(fieldErrors.performanceGoals)}
+                value={form.performanceGoals}
+                onChange={(value) => {
+                  const next = { ...form, performanceGoals: value };
+                  setForm(next);
+                  if (fieldErrors.performanceGoals) updateFieldError("performanceGoals", validatePlayerField("performanceGoals", next));
+                }}
+                onBlur={() => updateFieldError("performanceGoals", validatePlayerField("performanceGoals", form))}
+              >
+                <Label>Performance Goals</Label>
+                <TextArea />
+                <FieldError>{fieldErrors.performanceGoals}</FieldError>
+              </TextField>
               {error ? <p className="muted wide">{error}</p> : null}
               <div className="wide">
                 <Button type="submit" variant="primary" isDisabled={pending}>

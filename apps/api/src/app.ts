@@ -175,6 +175,8 @@ function playerJson(player: {
   redCards: number;
   playedMinutes: number;
   saves: number;
+  comments: string;
+  performanceGoals: string;
   injuryArea: string;
   expectedReturnDate: Date | null;
   leaveStart: Date | null;
@@ -195,6 +197,8 @@ function playerJson(player: {
     redCards: player.redCards,
     playedMinutes: player.playedMinutes,
     saves: player.saves,
+    comments: player.comments,
+    performanceGoals: player.performanceGoals,
     injuryArea: player.injuryArea,
     expectedReturnDate: player.expectedReturnDate ? isoFromDb(player.expectedReturnDate) : null,
     leaveStart: player.leaveStart ? isoFromDb(player.leaveStart) : null,
@@ -836,6 +840,8 @@ app.post("/clubs/:clubId/players", async (c) => {
       redCards: body.redCards,
       playedMinutes: body.playedMinutes,
       saves: body.saves,
+      comments: body.comments,
+      performanceGoals: body.performanceGoals,
       injuryArea: injured ? body.injuryArea : "",
       expectedReturnDate: injured && body.expectedReturnDate ? utcDate(body.expectedReturnDate) : null,
       leaveStart: onLeave && body.leaveStart ? utcDate(body.leaveStart) : null,
@@ -896,6 +902,8 @@ app.patch("/clubs/:clubId/players/:playerId", async (c) => {
       ...(body.redCards !== undefined ? { redCards: body.redCards } : {}),
       ...(body.playedMinutes !== undefined ? { playedMinutes: body.playedMinutes } : {}),
       ...(body.saves !== undefined ? { saves: body.saves } : {}),
+      ...(body.comments !== undefined ? { comments: body.comments } : {}),
+      ...(body.performanceGoals !== undefined ? { performanceGoals: body.performanceGoals } : {}),
       injuryArea,
       expectedReturnDate,
       leaveStart,
@@ -1336,6 +1344,8 @@ app.get("/clubs/:clubId/me/summary", async (c) => {
       saves: 0,
       savePercentage: 0,
       isGoalkeeper: false,
+      comments: "",
+      performanceGoals: "",
     });
   }
   const yesMaybeCount = await prisma.attendance.count({
@@ -1360,6 +1370,8 @@ app.get("/clubs/:clubId/me/summary", async (c) => {
     saves: player.saves,
     savePercentage,
     isGoalkeeper: canonicalPosition(player.position) === "Goalkeeper",
+    comments: player.comments,
+    performanceGoals: player.performanceGoals,
   });
 });
 

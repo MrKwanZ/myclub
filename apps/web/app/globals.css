@@ -63,6 +63,17 @@ p { margin: 0; }
   display: grid;
   place-items: center;
   padding: 32px 16px;
+  background-color: #0e1a12;
+  background-image: url("/login-bg.jpg");
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+.auth-wrap .auth-card,
+.auth-wrap .register-surface {
+  background: #ffffff;
+  box-shadow: var(--shadow);
 }
 
 .auth-card, .card, .panel {
@@ -301,6 +312,7 @@ p { margin: 0; }
 .play-past-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .play-past-meta { display: grid; gap: 2px; }
 .play-data-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.play-data-grid .wide { grid-column: 1 / -1; }
 .play-perf-row { display: flex; align-items: center; gap: 24px; height: 56px; }
 .play-perf-stat { display: grid; gap: 4px; }
 html.dark {
@@ -631,9 +643,13 @@ html.dark .chip-leisure { background: #3b2a66; color: #c4b5fd; }
 .event-card .card__header { display: flex; flex-direction: row; justify-content: space-between; gap: 12px; align-items: flex-start; }
 
 .player-header-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.player-detail-cards { display: grid; gap: 16px; }
 .player-info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .player-info-item { display: grid; gap: 4px; }
 .player-info-value { font-size: 18px; font-weight: 600; }
+.player-comment-flex { display: flex; gap: 24px; }
+.player-comment-field { flex: 1; min-width: 0; display: grid; gap: 4px; align-content: start; }
+.player-comment-text { margin: 0; white-space: pre-wrap; word-break: break-word; }
 
 .stack-tight { display: grid; gap: 4px; }
 .event-card-actions { display: flex; align-items: center; gap: 8px; flex: none; }
@@ -917,6 +933,7 @@ html.dark .chip-leisure { background: #3b2a66; color: #c4b5fd; }
   .register-surface { padding: 16px; }
   .register-columns { flex-direction: column; }
   .register-intro { max-width: none; }
+  .player-comment-flex { flex-direction: column; }
 }
 
 /* Single Shimmer Skeleton layouts */

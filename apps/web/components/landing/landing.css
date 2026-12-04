@@ -543,6 +543,16 @@
 .lp-section { padding: 96px 0; scroll-margin-top: 96px; }
 .lp-hero-section { scroll-margin-top: 96px; }
 
+.lp-tagline-section {
+  background-color: #f6f5f4;
+  background-image:
+    linear-gradient(90deg, rgba(246, 245, 244, 0.94) 0%, rgba(246, 245, 244, 0.88) 38%, rgba(246, 245, 244, 0.28) 100%),
+    url("/evaluation.jpg");
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
 .lp-benefits,
 .lp-steps {
   display: grid;

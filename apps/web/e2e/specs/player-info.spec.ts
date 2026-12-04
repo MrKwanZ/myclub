@@ -100,7 +100,7 @@ test.describe("Player Full Information View", () => {
 
     // Verify non-GK fields and no GK-specific fields
     await expect(page.getByText("Shirt number")).toBeVisible();
-    await expect(page.getByText("Goals")).toBeVisible();
+    await expect(page.locator(".player-info-grid").getByText("Goals")).toBeVisible();
     await expect(page.getByText("Assists")).toBeVisible();
     await expect(page.getByText("Yellow cards")).toBeVisible();
     await expect(page.getByText("Red cards")).toBeVisible();
