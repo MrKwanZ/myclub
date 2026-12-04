@@ -6,11 +6,9 @@ import {
   ChevronDown,
   ChevronUp,
   CircleCheck,
-  Medal,
   Users,
-  Wallet,
 } from "lucide-react";
-import { Accordion, Button } from "@heroui/react";
+import { Accordion, Button, Drawer } from "@heroui/react";
 import { animate } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,73 +18,44 @@ import { TaglineReveal } from "./TaglineReveal";
 const navLinks = [
   { id: "steps", href: "#steps", label: "How it works" },
   { id: "benefits", href: "#benefits", label: "Benefits" },
-  { id: "features", href: "#features", label: "Features" },
   { id: "faq", href: "#faq", label: "FAQ" },
 ] as const;
 
 const benefits = [
   {
-    title: "Know who is coming",
-    copy: "Collect player replies for training and match days in one shared view.",
+    title: "Roster & logins",
+    copy: "Add players once and create a login, or link an email that already has a MyClub account.",
     icon: Users,
   },
   {
-    title: "Keep every fixture visible",
-    copy: "Plan the club calendar without searching through messages.",
+    title: "Calendar & fixtures",
+    copy: "Put training and matches on one shared month with a venue, start time, and notes.",
     icon: Calendar,
   },
   {
-    title: "See the club’s numbers",
-    copy: "Attendance, wins and losses, and balance come from the records you already keep.",
-    icon: ChartColumn,
+    title: "Attendance & replies",
+    copy: "Players reply from mobile or browser, and every response feeds the club’s attendance rate.",
+    icon: CircleCheck,
   },
   {
-    title: "Give players a simple response path",
-    copy: "Player logins make attendance updates easy from mobile or browser.",
-    icon: CircleCheck,
+    title: "Matches & finance",
+    copy: "Record opponents, scores, income, and expenses—results and balance calculate automatically.",
+    icon: ChartColumn,
   },
 ] as const;
 
 const steps = [
   {
     title: "Create your club",
-    copy: "Set up the club within few steps.",
+    copy: "Enter your details, upload a logo and jerseys, or import roster, finance, and event CSVs.",
   },
   {
     title: "Add your roster",
-    copy: "Add players and create a login, or link an email that already has an account.",
+    copy: "Add players with positions and shirt numbers, then create their logins or link existing accounts.",
   },
   {
     title: "Plan and track",
-    copy: "Publish sessions and fixtures, collect replies, and view club progress.",
-  },
-] as const;
-
-const areas = [
-  {
-    title: "Roster",
-    copy: "Add players, then create a login or link an email that already has an account.",
-    icon: Users,
-  },
-  {
-    title: "Calendar",
-    copy: "Put training and matches on one month, with a place and a start time.",
-    icon: Calendar,
-  },
-  {
-    title: "Attendance",
-    copy: "Players reply for each session. Late counts as attended in the recent rate.",
-    icon: CircleCheck,
-  },
-  {
-    title: "Matches",
-    copy: "Record the opponent and the result. Wins, losses, and draws feed the club record.",
-    icon: Medal,
-  },
-  {
-    title: "Finance",
-    copy: "Enter income and expenses. The balance is income minus expenses.",
-    icon: Wallet,
+    copy: "Schedule training and matches, collect player replies, and track results, attendance, and balance.",
   },
 ] as const;
 
@@ -94,37 +63,32 @@ const faqs = [
   {
     question: "Who is MyClub for?",
     answer:
-      "Club managers who run sessions, matches, and the club record, and the players who reply when they are asked.",
+      "Amateur club managers and players. Managers run the roster, schedule, lineups, inventory, and finances in the browser, while players reply to events, check fixtures, and report injuries or leave from the mobile app or browser.",
   },
   {
     question: "Can players use MyClub on a phone?",
     answer:
-      "Yes. Players reply to training and matches on the phone, and they can do the same in the browser.",
+      "Yes. Players can use the Expo mobile app or any mobile browser to view fixtures, reply to training and matches (up to 12 hours before start), and update injury or leave status.",
   },
   {
     question: "What can managers run from the web?",
     answer:
-      "The roster, calendar, attendance, matches, and club finances. Photos, match documents, and tactics are stored for a later version and do not have screens yet.",
+      "Managers can run the full club in the browser: roster and player profiles, monthly calendar, attendance tracking, match scores, a drag-and-drop 11-player lineup builder, income and expense records, equipment inventory, and club announcements.",
   },
   {
     question: "How do players get access?",
     answer:
-      "You add a player on the roster and create a login. Leave the password blank to link an email that already has a MyClub account.",
+      "Add players during club registration via CSV import or from the Roster page. Create a new login with a password for each player, or leave the password blank to link an email that already has a MyClub account.",
   },
   {
     question: "Can one person manage more than one club?",
     answer:
-      "One login can belong to more than one club. The same person can be a player in one club and a manager of another. A club switcher appears when there is more than one membership.",
+      "Yes. One login can belong to multiple clubs with different roles—such as managing one club and playing for another. A club switcher appears automatically whenever an account has more than one membership.",
   },
   {
     question: "Does MyClub track attendance and club finances?",
     answer:
-      "Yes. Attendance rate, wins and losses, and the balance are calculated from the records you keep.",
-  },
-  {
-    question: "What does MyClub cost?",
-    answer:
-      "Pricing is {{pricing}}. A public price is not listed on this page yet.",
+      "Yes. Attendance rates update from player replies and manager marks (with late counted as attended), match results derive from recorded scores, and your club balance is calculated directly from logged income and expense transactions.",
   },
 ] as const;
 
@@ -169,8 +133,6 @@ export function LandingPage() {
   const [reduceMotion, setReduceMotion] = useState(false);
   const scrollAnimation = useRef<{ stop: () => void } | null>(null);
   const navRef = useRef<HTMLElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const toggleRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -233,39 +195,6 @@ export function LandingPage() {
     return () => media.removeEventListener("change", onChange);
   }, []);
 
-  useEffect(() => {
-    if (!open) return;
-    const panel = panelRef.current;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const items = panel ? [...panel.querySelectorAll<HTMLElement>("a")] : [];
-    items[0]?.focus();
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        toggleRef.current?.focus();
-        return;
-      }
-      if (event.key !== "Tab" || items.length === 0) return;
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previous;
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
-
   function scrollToSection(id: string) {
     const node = document.getElementById(id);
     if (!node) return;
@@ -299,6 +228,9 @@ export function LandingPage() {
 
   return (
     <div className="lp">
+      <a href="#content" className="lp-skip button-sm">
+        Skip to content
+      </a>
       <div className="lp-nav-wrap">
         <header
           ref={navRef}
@@ -316,7 +248,7 @@ export function LandingPage() {
           <Link href="/" className="lp-brand title-2" aria-current="page">
             MyClub
           </Link>
-          <nav className="lp-nav-links" aria-label="Page">
+          <nav className="lp-nav-links" aria-label="Primary navigation">
             {navLinks.map((link) => (
               <a
                 key={link.id}
@@ -330,19 +262,21 @@ export function LandingPage() {
             ))}
           </nav>
           <div className="lp-nav-actions">
+            <Link href="/login" className="lp-nav-link title-4">
+              Sign in
+            </Link>
             <Link
-              href="/login"
-              className="lp-button lp-button-primary button-sm"
+              href="/register"
+              className="lp-button lp-button-primary button-sm lp-nav-cta"
             >
-              START NOW
+              Create your club
             </Link>
           </div>
           <button
-            ref={toggleRef}
             type="button"
             className="lp-menu-button"
             aria-expanded={open}
-            aria-controls="lp-menu"
+            aria-label={open ? "Close menu" : "Open menu"}
             onClick={() => setOpen((value) => !value)}
           >
             <span
@@ -353,44 +287,49 @@ export function LandingPage() {
               <span />
               <span />
             </span>
-            <span className="lp-sr">{open ? "Close menu" : "Open menu"}</span>
           </button>
         </header>
       </div>
-      <div
-        id="lp-menu"
-        ref={panelRef}
-        className={open ? "lp-panel is-open" : "lp-panel"}
-        hidden={!open}
-        inert={!open}
-      >
-        <nav className="lp-panel-nav" aria-label="Mobile">
-          {navLinks.map((link) => (
-            <a
-              key={link.id}
-              href={link.href}
-              className="lp-panel-link title-1"
-              onClick={(event) => onSectionClick(event, link.id)}
-            >
-              {link.label}
-            </a>
-          ))}
-          <Link
-            href="/login"
-            className="lp-panel-link title-1"
-            onClick={() => setOpen(false)}
-          >
-            Sign in
-          </Link>
-          <Link
-            href="/register"
-            className="lp-button lp-button-primary button-md lp-panel-link"
-            onClick={() => setOpen(false)}
-          >
-            Create your club
-          </Link>
-        </nav>
-      </div>
+      <Drawer.Backdrop isOpen={open} onOpenChange={setOpen}>
+        <Drawer.Content placement="left">
+          <Drawer.Dialog aria-label="Mobile navigation" className="lp-drawer">
+            <Drawer.CloseTrigger aria-label="Close menu" />
+            <Drawer.Header className="lp-drawer-header">
+              <span className="title-2">MyClub</span>
+            </Drawer.Header>
+            <Drawer.Body className="lp-drawer-body">
+              <nav className="lp-drawer-nav" aria-label="Mobile navigation">
+                {navLinks.map((link) => (
+                  <a
+                    key={link.id}
+                    href={link.href}
+                    className="lp-drawer-link title-2"
+                    onClick={(event) => onSectionClick(event, link.id)}
+                  >
+                    {link.label}
+                  </a>
+                ))}
+              </nav>
+              <div className="lp-drawer-actions">
+                <Link
+                  href="/register"
+                  className="lp-button lp-button-primary button-md lp-drawer-cta"
+                  onClick={() => setOpen(false)}
+                >
+                  Create your club
+                </Link>
+                <Link
+                  href="/login"
+                  className="lp-drawer-signin button-md"
+                  onClick={() => setOpen(false)}
+                >
+                  Sign in
+                </Link>
+              </div>
+            </Drawer.Body>
+          </Drawer.Dialog>
+        </Drawer.Content>
+      </Drawer.Backdrop>
       <main id="content" className="lp-main" tabIndex={-1}>
         <section className="lp-hero-section" aria-labelledby="hero-title">
           <img
@@ -398,11 +337,29 @@ export function LandingPage() {
             src="/soccer-ground.jpg"
             alt="Aerial view of a soccer pitch"
           />
+          <span className="lp-hero-scrim" aria-hidden="true" />
           <div className="lp-wrap lp-hero">
-            <h1 id="hero-title" className="heading-1 lp-hero-title">
-              <span className="lp-hero-line">Manage club resources</span>
-              <span className="lp-hero-line">with lesser effort.</span>
-            </h1>
+            <div className="lp-hero-copy">
+              <h1 id="hero-title" className="lp-hero-title">
+                <span className="lp-hero-line">Run your club</span>{" "}
+                <span className="lp-hero-line">with less effort.</span>
+              </h1>
+              <p className="lp-hero-tagline">
+                Players. Fixtures. Financials. All in One Place.
+              </p>
+            </div>
+            <div className="lp-hero-actions">
+              <Button
+                size="lg"
+                className="lp-hero-cta"
+                onPress={() => router.push("/register")}
+              >
+                Create your club
+              </Button>
+              <Link href="/login" className="lp-hero-signin button-md">
+                Sign in
+              </Link>
+            </div>
           </div>
         </section>
 
@@ -415,7 +372,7 @@ export function LandingPage() {
             <div className="lp-wrap">
               <div className="lp-section-intro">
                 <h2 id="steps-title" className="heading-3">
-                  Few clicks away from managing your club.
+                  Set up your club in three steps.
                 </h2>
               </div>
               <ol className="lp-steps">
@@ -433,38 +390,6 @@ export function LandingPage() {
 
         <Reveal>
           <section
-            id="benefits"
-            className="lp-section"
-            aria-labelledby="benefits-title"
-          >
-            <div className="lp-wrap">
-              <div className="lp-section-intro">
-                <h2 id="benefits-title" className="heading-3">
-                  What you stop chasing
-                </h2>
-                <p className="body-3">
-                  The week, the replies, and the club numbers stay with the
-                  club.
-                </p>
-              </div>
-              <div className="lp-benefits">
-                {benefits.map((benefit) => {
-                  const BenefitIcon = benefit.icon;
-                  return (
-                  <article className="lp-card" key={benefit.title}>
-                    <BenefitIcon className="lp-icon" size={24} />
-                    <h3 className="title-2">{benefit.title}</h3>
-                    <p className="body-6">{benefit.copy}</p>
-                  </article>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-        </Reveal>
-
-        <Reveal>
-          <section
             className="lp-section lp-tagline-section"
             aria-labelledby="tagline"
           >
@@ -476,25 +401,29 @@ export function LandingPage() {
 
         <Reveal>
           <section
-            id="features"
+            id="benefits"
             className="lp-section"
-            aria-labelledby="features-title"
+            aria-labelledby="benefits-title"
           >
             <div className="lp-wrap">
               <div className="lp-section-intro">
-                <h2 id="features-title" className="heading-3">
-                  What MyClub provides you with
+                <h2 id="benefits-title" className="heading-3">
+                  Everything your club runs on
                 </h2>
+                <p className="body-3">
+                  Roster, schedule, attendance, matches, and finances in one
+                  shared club record.
+                </p>
               </div>
-              <div className="lp-areas">
-                {areas.map((area) => {
-                  const AreaIcon = area.icon;
+              <div className="lp-benefits">
+                {benefits.map((benefit) => {
+                  const BenefitIcon = benefit.icon;
                   return (
-                  <article className="lp-card" key={area.title}>
-                    <AreaIcon className="lp-icon" size={24} />
-                    <h3 className="title-2">{area.title}</h3>
-                    <p className="body-6">{area.copy}</p>
-                  </article>
+                    <article className="lp-card" key={benefit.title}>
+                      <BenefitIcon className="lp-icon" size={24} />
+                      <h3 className="title-2">{benefit.title}</h3>
+                      <p className="body-6">{benefit.copy}</p>
+                    </article>
                   );
                 })}
               </div>
@@ -535,17 +464,7 @@ export function LandingPage() {
                       </Accordion.Heading>
                       <Accordion.Panel>
                         <Accordion.Body className="body-3">
-                          {item.question === "What does MyClub cost?" ? (
-                            <>
-                              Pricing is{" "}
-                              <span className="lp-placeholder">
-                                {"{{pricing}}"}
-                              </span>
-                              . A public price is not listed on this page yet.
-                            </>
-                          ) : (
-                            item.answer
-                          )}
+                          {item.answer}
                         </Accordion.Body>
                       </Accordion.Panel>
                     </Accordion.Item>
@@ -557,13 +476,26 @@ export function LandingPage() {
         </Reveal>
 
         <section className="lp-final-band" aria-labelledby="final-title">
+          <img
+            className="lp-final-photo"
+            src="/field-landscape.jpg"
+            alt=""
+            aria-hidden="true"
+          />
+          <span className="lp-final-scrim" aria-hidden="true" />
           <div className="lp-wrap">
             <div className="lp-final">
               <h2 id="final-title" className="heading-3">
-                <span className="lp-hero-line">Start managing your club now.</span>
+                <span className="lp-hero-line">
+                  Start managing your club now.
+                </span>
               </h2>
-              <Button size="lg" onPress={() => router.push("/login")}>
-                  Get Started
+              <Button
+                size="lg"
+                className="lp-hero-cta"
+                onPress={() => router.push("/register")}
+              >
+                Create your club
               </Button>
             </div>
           </div>
@@ -571,8 +503,25 @@ export function LandingPage() {
       </main>
       <footer className="lp-footer">
         <div className="lp-wrap lp-footer-grid">
-          <p className="title-2">MyClub</p>
-          <nav aria-label="Footer">
+          <div className="lp-footer-brand">
+            <p className="title-2 lp-footer-title">MyClub</p>
+            <p className="body-6 lp-footer-tagline">
+              Players, fixtures, and financials for amateur clubs—all in one
+              place.
+            </p>
+            <div className="lp-footer-actions">
+              <Link
+                href="/register"
+                className="lp-button lp-button-primary button-sm lp-footer-cta"
+              >
+                Create your club
+              </Link>
+              <Link href="/login" className="lp-footer-link title-4">
+                Sign in
+              </Link>
+            </div>
+          </div>
+          <nav aria-label="Footer navigation">
             <ul className="lp-footer-links">
               {navLinks.map((link) => (
                 <li key={link.id}>
