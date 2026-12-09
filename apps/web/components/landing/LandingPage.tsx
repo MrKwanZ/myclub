@@ -345,7 +345,7 @@ export function LandingPage() {
                 <span className="lp-hero-line">with less effort.</span>
               </h1>
               <p className="lp-hero-tagline">
-                Players. Fixtures. Financials. All in One Place.
+                Start running your club today.
               </p>
             </div>
             <div className="lp-hero-actions">

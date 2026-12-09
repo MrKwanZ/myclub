@@ -6,7 +6,7 @@ export const ADMIN_PASSWORD = "admin123";
 export const ADMIN_NAME = "Administrator";
 export const ADMIN_CLUB_NAME = "Administrator";
 
-/** Creates the super admin account when it is missing, and keeps the documented password working. */
+/** Dev bootstrap when SEED_ADMIN=true. Production: SEED_ADMIN=false; run seed:admin once if needed. */
 export async function ensureAdministrator() {
   const passwordHash = await hashPassword(ADMIN_PASSWORD);
   const existing = await prisma.user.findUnique({ where: { email: ADMIN_EMAIL } });

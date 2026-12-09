@@ -1,8 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import "./env";
+import { getJwtSecret } from "./config";
 
 function secret() {
-  return process.env.JWT_SECRET || "dev-only-change-me";
+  return getJwtSecret();
 }
 
 export function signToken(userId: string) {

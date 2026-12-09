@@ -38,7 +38,7 @@ export function LoginScreen() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Text style={styles.eyebrow}>MYCLUB</Text>
           <Text style={styles.title}>Sign in</Text>
-          <Text style={styles.muted}>Reply to training and matches. Your manager creates the login.</Text>
+          <Text style={styles.muted}>Welcome back!</Text>
           <Field
             label="Email"
             autoCapitalize="none"

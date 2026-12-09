@@ -1,0 +1,14 @@
+**/node_modules
+**/.next
+**/.expo
+**/.git
+**/.env
+**/.env.local
+**/.env.*.local
+**/coverage
+**/*.log
+apps/mobile
+apps/web
+docs
+.cursor
+.github

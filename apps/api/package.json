@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
+    "seed:admin": "tsx src/adminSeedCli.ts",
     "test": "tsx --test \"src/**/*.test.ts\"",
     "db:migrate": "prisma migrate deploy",
     "db:dev": "prisma migrate dev",
@@ -21,6 +22,7 @@
     "multer": "^2.0.2",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "tsx": "^4.20.6",
     "zod": "^3.25.76"
   },
   "devDependencies": {
@@ -31,7 +33,6 @@
     "@types/supertest": "^6.0.3",
     "prisma": "^6.19.3",
     "supertest": "^7.1.4",
-    "tsx": "^4.20.6",
     "typescript": "^5.9.3"
   }
 }

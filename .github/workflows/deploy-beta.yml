@@ -1,0 +1,142 @@
+name: Deploy beta
+
+on:
+  workflow_dispatch:
+    inputs:
+      skip_migrate:
+        description: Skip database migrate (emergency only)
+        required: false
+        default: false
+        type: boolean
+      skip_amplify:
+        description: Skip Amplify release job (when web auto-deploys on git push)
+        required: false
+        default: false
+        type: boolean
+  # Uncomment after pilot is stable:
+  # push:
+  #   branches: [main]
+
+concurrency:
+  group: deploy-beta
+  cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  migrate:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.skip_migrate != true }}
+    runs-on: ubuntu-latest
+    environment: beta
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Prisma migrate deploy (ECS RunTask)
+        env:
+          ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+          ECS_MIGRATE_TASK_DEFINITION: ${{ vars.ECS_MIGRATE_TASK_DEFINITION }}
+          ECS_MIGRATE_SUBNETS: ${{ vars.ECS_MIGRATE_SUBNETS }}
+          ECS_MIGRATE_SECURITY_GROUPS: ${{ vars.ECS_MIGRATE_SECURITY_GROUPS }}
+          ECS_MIGRATE_CONTAINER_NAME: ${{ vars.ECS_MIGRATE_CONTAINER_NAME }}
+          ECS_MIGRATE_ASSIGN_PUBLIC_IP: ${{ vars.ECS_MIGRATE_ASSIGN_PUBLIC_IP }}
+        run: bash .github/scripts/run-ecs-migrate.sh
+
+  deploy-api:
+    needs: migrate
+    if: ${{ !cancelled() && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    environment: beta
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: ecr-login
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build, tag, and push API image
+        env:
+          ECR_REGISTRY: ${{ steps.ecr-login.outputs.registry }}
+          ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          IMAGE_URI="${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}"
+          docker build -f apps/api/Dockerfile -t "${IMAGE_URI}" .
+          docker tag "${IMAGE_URI}" "${ECR_REGISTRY}/${ECR_REPOSITORY}:latest"
+          docker push "${IMAGE_URI}"
+          docker push "${ECR_REGISTRY}/${ECR_REPOSITORY}:latest"
+          echo "IMAGE_URI=${IMAGE_URI}" >> "${GITHUB_ENV}"
+
+      - name: Update ECS service
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+          ECS_SERVICE: ${{ vars.ECS_SERVICE }}
+          ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+          ECS_API_CONTAINER_NAME: ${{ vars.ECS_API_CONTAINER_NAME }}
+          IMAGE_URI: ${{ env.IMAGE_URI }}
+        run: bash .github/scripts/deploy-ecs-api-image.sh
+
+      - name: Smoke test API health (ALB)
+        if: ${{ vars.API_HEALTH_URL != '' }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            if curl -fsS "${{ vars.API_HEALTH_URL }}"; then
+              echo ""
+              echo "Health check passed."
+              exit 0
+            fi
+            echo "Attempt ${attempt}: waiting for ${{ vars.API_HEALTH_URL }}…"
+            sleep 10
+          done
+          echo "Health check failed."
+          exit 1
+
+  deploy-web:
+    needs: deploy-api
+    if: ${{ needs.deploy-api.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.skip_amplify != true) }}
+    runs-on: ubuntu-latest
+    environment: beta
+    steps:
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Trigger Amplify release (optional)
+        if: ${{ vars.AMPLIFY_APP_ID != '' }}
+        env:
+          AMPLIFY_APP_ID: ${{ vars.AMPLIFY_APP_ID }}
+          AMPLIFY_BRANCH: ${{ vars.AMPLIFY_BRANCH }}
+        run: |
+          set -euo pipefail
+          BRANCH="${AMPLIFY_BRANCH:-main}"
+          JOB_ID="$(aws amplify start-job \
+            --app-id "${AMPLIFY_APP_ID}" \
+            --branch-name "${BRANCH}" \
+            --job-type RELEASE \
+            --query 'jobSummary.jobId' \
+            --output text)"
+          echo "Amplify RELEASE job ${JOB_ID} started on branch ${BRANCH}."
+          echo "If Amplify already auto-builds on git push, set skip_amplify=true or leave AMPLIFY_APP_ID empty."
+
+      - name: Amplify skipped (not configured)
+        if: ${{ vars.AMPLIFY_APP_ID == '' }}
+        run: |
+          echo "AMPLIFY_APP_ID is not set. Rely on Amplify Git auto-build for apps/web, or set AMPLIFY_APP_ID on the beta environment."

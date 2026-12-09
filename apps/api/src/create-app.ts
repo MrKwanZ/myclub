@@ -5,10 +5,11 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { NextFunction, Request, Response } from "express";
 import { AppModule } from "./app.module";
 import { ApiExceptionFilter } from "./common/filters/api-exception.filter";
+import { resolveCorsOrigins } from "./config";
 
 export function configureApp(app: INestApplication) {
   app.enableCors({
-    origin: "*",
+    origin: resolveCorsOrigins(),
     methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Authorization", "Content-Type"],
   });

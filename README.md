@@ -83,6 +83,71 @@ Postgres.app blocks passwordless connections from Node. For that app, password a
 
 `apps/web/.env.local` sets `NEXT_PUBLIC_API_URL` (default `http://localhost:4000`) and `NEXT_PUBLIC_SITE_URL`.
 
+Set `apps/api/.env` from `apps/api/.env.example`. For local dev, `SEED_ADMIN=true` creates `admin@myclub.app` / `admin123` on API start. Set `SEED_ADMIN=false` before production-shaped runs.
+
+## AWS-ready configuration (Lean pilot)
+
+Target layout: **Amplify** (`apps/web`), **ECS Fargate + ALB + ECR** (`apps/api`), **RDS PostgreSQL** — see `docs/myclub-lean-pilot-ecs-fargate.drawio`.
+
+| Where | Variables |
+| --- | --- |
+| **ECS task** (from Secrets Manager + plain env) | `DATABASE_URL`, `JWT_SECRET`, `NODE_ENV=production`, `PORT=4000`, `CORS_ORIGINS=https://app.<domain>`, `SEED_ADMIN=false` |
+| **Amplify build env** | `NEXT_PUBLIC_API_URL=https://api.<domain>`, `NEXT_PUBLIC_SITE_URL=https://app.<domain>` |
+| **EAS** (`apps/mobile/eas.json`) | `EXPO_PUBLIC_API_URL=https://api.<domain>` per profile |
+| **GitHub Actions** | OIDC to AWS (deploy workflow); repo CI runs typecheck, tests, API `docker build` |
+
+The API **fails fast** when `NODE_ENV=production` if `JWT_SECRET`, `DATABASE_URL`, or `CORS_ORIGINS` are missing or weak. CORS no longer uses `*` in production. Admin seeding on boot is disabled unless `SEED_ADMIN=true`; use `npm run seed:admin -w @myclub/api` for a one-off bootstrap.
+
+### Container image (API)
+
+```bash
+docker build -f apps/api/Dockerfile -t myclub-api .
+docker run --rm -p 4000:4000 \
+  -e NODE_ENV=production \
+  -e DATABASE_URL=postgresql://... \
+  -e JWT_SECRET="$(openssl rand -base64 32)" \
+  -e CORS_ORIGINS=http://localhost:3000 \
+  -e SEED_ADMIN=false \
+  myclub-api
+curl -f http://localhost:4000/health
+```
+
+Push tags to ECR after the AWS setup ticket provisions a repository. Prisma migrations run in CI/CD (ECS RunTask), not on container start.
+
+### Implemented for deployment tickets
+
+- **`apps/api/src/config.ts`** — Resolves `CORS_ORIGINS`, validates production secrets, and gates `SEED_ADMIN`.
+- **`apps/api/Dockerfile`** — Multi-stage workspace image; listens on port 4000; non-root user.
+- **`.github/workflows/ci.yml`** — `npm ci`, typecheck, shared/API tests, Docker build verify.
+- **`.github/workflows/deploy-beta.yml`** — Beta deploy: migrate (ECS RunTask) → ECR push + ECS rollout → optional Amplify release.
+
+### Deploy (beta)
+
+1. Provision AWS (see Notion **Setup AWS related services settings**): ECR, ECS cluster/service, migrate-capable task definition (same image/secrets as API), RDS, Amplify, OIDC IAM role `GitHubActionsMyClubDeploy`.
+2. In GitHub → **Settings → Environments → `beta`**, set variables (no `JWT_SECRET` / `DATABASE_URL` in GitHub):
+
+| Variable | Purpose |
+| --- | --- |
+| `AWS_REGION` | e.g. `ap-southeast-1` |
+| `AWS_DEPLOY_ROLE_ARN` | OIDC role ARN for Actions |
+| `ECR_REPOSITORY` | ECR repo name (not full URI) |
+| `ECS_CLUSTER` | ECS cluster name |
+| `ECS_SERVICE` | API Fargate service name |
+| `ECS_API_CONTAINER_NAME` | Container name in task def (e.g. `api`) |
+| `ECS_MIGRATE_TASK_DEFINITION` | Task def family:revision for migrate RunTask |
+| `ECS_MIGRATE_SUBNETS` | Comma-separated subnet IDs (no spaces) |
+| `ECS_MIGRATE_SECURITY_GROUPS` | Comma-separated SG IDs for migrate task |
+| `ECS_MIGRATE_CONTAINER_NAME` | Optional; default `api` |
+| `ECS_MIGRATE_ASSIGN_PUBLIC_IP` | Optional; `ENABLED` or `DISABLED` (Lean pilot often `ENABLED` without NAT) |
+| `API_HEALTH_URL` | Optional; `https://api.<domain>/health` smoke after deploy |
+| `AMPLIFY_APP_ID` | Optional; trigger `start-job` RELEASE when not using git auto-build |
+| `AMPLIFY_BRANCH` | Optional; default `main` |
+
+3. **Actions → Deploy beta → Run workflow** (manual). Order: **migrate → API → web**. Failed migrate blocks API deploy.
+4. **Rollback:** ECS → service → update to previous task definition revision; Amplify → redeploy prior build. Re-run workflow with `skip_migrate=true` only for image-only rollbacks.
+
+IAM for the deploy role: ECR push, `ecs:RunTask` / `DescribeTasks` (migrate), `ecs:UpdateService` / `RegisterTaskDefinition` (API), `iam:PassRole` for task roles, optional `amplify:StartJob`.
+
 ## Run
 
 Use three terminals:
