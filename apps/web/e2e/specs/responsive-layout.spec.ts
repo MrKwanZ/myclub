@@ -31,7 +31,9 @@ test.describe("Responsive interface", () => {
     expect(box && box.height).toBeLessThan(320);
     const details = page.locator(".calendar-details");
     const detailsBox = await details.boundingBox();
-    expect(detailsBox && box && detailsBox.x).toBeGreaterThanOrEqual(box.x + box.width);
+    expect(box).not.toBeNull();
+    expect(detailsBox).not.toBeNull();
+    expect(detailsBox!.x).toBeGreaterThanOrEqual(box!.x + box!.width);
   });
 
   test("tablet and mobile use the drawer, sheet, form-sized modal, and compact actions", async ({ page }, testInfo) => {

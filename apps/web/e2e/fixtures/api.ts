@@ -63,6 +63,9 @@ export const e2eApi = {
       expectedReturnDate?: string | null;
       goals?: number;
       assists?: number;
+      saves?: number;
+      comments?: string;
+      performanceGoals?: string;
     },
   ) {
     return apiRequest<{ player: { id: string; name: string } }>(`/clubs/${clubId}/players`, { token, body });
