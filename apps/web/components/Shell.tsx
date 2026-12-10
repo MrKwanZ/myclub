@@ -10,7 +10,7 @@ import { useSession } from "@/lib/session";
 import { dashboardGreeting, managesClub, roleLabel, userInitials } from "@myclub/shared";
 import {
   Calendar,
-  CircleDollarSign,
+  CreditCard,
   FileUser,
   Gauge,
   LogOut,
@@ -28,7 +28,7 @@ const managerLinks = [
   { href: "/roster", label: "Roster", icon: FileUser },
   { href: "/calendar", label: "Events", icon: Calendar },
   { href: "/lineup", label: "Lineup", icon: RectangleCircle },
-  { href: "/finance", label: "Finance", icon: CircleDollarSign },
+  { href: "/finance", label: "Finance", icon: CreditCard },
   { href: "/inventory", label: "Inventory", icon: Package },
 ] as const;
 

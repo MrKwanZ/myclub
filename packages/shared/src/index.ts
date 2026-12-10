@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { formatDayMonth } from "./dates";
-import { clubImportPlayerSchema, csvImportRowLimit } from "./csvImport";
+import { csvImportRowLimit, rosterImportRowSchema } from "./csvImport";
 import { canonicalPosition, eventTypeLabel, eventTypes, playerPositions, playerStatuses } from "./labels";
 import { jerseyDataUrlSchema, type MatchLineup } from "./lineup";
 
@@ -17,6 +17,7 @@ export {
   parseClubCsv,
   parseCsv,
   parsedImportValues,
+  rosterImportRows,
 } from "./csvImport";
 export type {
   ClubImportPlayer,
@@ -24,6 +25,7 @@ export type {
   CsvImportKind,
   CsvImportRow,
   ParsedClubCsv,
+  RosterImportRow,
 } from "./csvImport";
 
 export function injuryUpdateLabel(player: {
@@ -392,9 +394,11 @@ export const adminClubPatchSchema = z.object({
 
 export const clubImportSchema = z
   .object({
-    players: z.array(clubImportPlayerSchema).max(csvImportRowLimit, "Too many players.").optional(),
+    players: z.array(rosterImportRowSchema).max(csvImportRowLimit, "Too many players.").optional(),
     transactions: z.array(transactionWriteSchema).max(csvImportRowLimit, "Too many transactions.").optional(),
     events: z.array(eventWriteSchema).max(csvImportRowLimit, "Too many events.").optional(),
+    // Roster-page imports opt into duplicate review. Registration keeps its create-only flow.
+    confirmedPlayerIds: z.array(z.string().min(1).max(100)).max(csvImportRowLimit).optional(),
   })
   .refine(
     (value) => (value.players?.length ?? 0) + (value.transactions?.length ?? 0) + (value.events?.length ?? 0) > 0,
@@ -410,6 +414,10 @@ export type TransactionWrite = z.infer<typeof transactionWriteSchema>;
 export type InventoryWrite = z.infer<typeof inventoryWriteSchema>;
 export type InventoryType = (typeof inventoryTypes)[number];
 export type ClubImport = z.infer<typeof clubImportSchema>;
+export type RosterImportMatch = { id: string; name: string; shirtNumber: number };
+export type ClubImportResult =
+  | { imported: { players: number; transactions: number; events: number } }
+  | { duplicatePlayers: RosterImportMatch[] };
 export type PlayerStatus = (typeof playerStatuses)[number];
 export type EventType = (typeof eventTypes)[number];
 export type MatchResult = (typeof matchResults)[number];

@@ -60,6 +60,7 @@ export default defineConfig({
         PORT: "4001",
         DATABASE_URL: TEST_DATABASE_URL,
         JWT_SECRET: "myclub-e2e-test-secret",
+        CORS_ORIGINS: TEST_WEB_URL,
       },
     },
     {

@@ -47,6 +47,21 @@ export const clubImportPlayerSchema = z.object({
 });
 
 export type ClubImportPlayer = z.infer<typeof clubImportPlayerSchema>;
+
+/** Leave omitted CSV values unset until we know whether the row will create or update a player. */
+export const rosterImportRowSchema = clubImportPlayerSchema.partial({
+  position: true,
+  contact: true,
+  status: true,
+  goals: true,
+  assists: true,
+  yellowCards: true,
+  redCards: true,
+  playedMinutes: true,
+  saves: true,
+});
+export type RosterImportRow = z.infer<typeof rosterImportRowSchema>;
+
 export type CsvImportKind = "roster" | "finance" | "events";
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date as YYYY-MM-DD.");
@@ -292,6 +307,18 @@ export function csvImportBlocked(parsed: ParsedClubCsv | null): boolean {
 export function parsedImportValues<T>(parsed: ParsedClubCsv): T[] {
   if (csvImportBlocked(parsed)) return [];
   return parsed.rows.map((row) => row.parsed as T);
+}
+
+export function rosterImportRows(parsed: ParsedClubCsv): RosterImportRow[] {
+  if (parsed.kind !== "roster" || csvImportBlocked(parsed)) return [];
+  return parsed.rows.map(({ parsed: value, rawCells }) => {
+    const { name, shirtNumber, ...fields } = value as ClubImportPlayer;
+    return {
+      name,
+      shirtNumber,
+      ...Object.fromEntries(Object.entries(fields).filter(([field]) => rawCells[field])),
+    };
+  });
 }
 
 /** RFC 4180 reader. Quoted commas, escaped quotes, and newlines inside quotes are kept. */

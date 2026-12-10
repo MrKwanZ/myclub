@@ -7,6 +7,7 @@ import type {
   Club,
   ClubEvent,
   ClubImport,
+  ClubImportResult,
   ClubWrite,
   Dashboard,
   EventWrite,
@@ -96,7 +97,7 @@ export const api = {
     return request<{ club: Club; user: AuthUser }>("/clubs", { method: "POST", token, body });
   },
   importClubData(token: string, clubId: string, body: ClubImport) {
-    return request<{ imported: { players: number; transactions: number; events: number } }>(
+    return request<ClubImportResult>(
       `/clubs/${clubId}/import`,
       { method: "POST", token, body },
     );

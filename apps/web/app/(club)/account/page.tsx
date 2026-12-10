@@ -1,13 +1,10 @@
 "use client";
 
 import { NotificationCentre } from "@/components/NotificationCentre";
-import { SettingsImportModal } from "@/components/SettingsImportModal";
 import { api } from "@/lib/api";
 import { validateWithSchema } from "@/lib/fieldValidation";
 import {
   notifyDanger,
-  notifyImported,
-  notifyImportFailed,
   notifyLogoFailed,
   notifyLogoFormat,
   notifySaved,
@@ -18,21 +15,13 @@ import { applyTheme, readDark } from "@/lib/theme";
 import {
   clubPatchSchema,
   clubWriteSchema,
-  csvImportBlocked,
-  parseClubCsv,
-  parsedImportValues,
   managesClub,
   passwordChangeFieldErrors,
   profilePatchSchema,
   userInitials,
-  type ClubImportPlayer,
-  type CsvImportKind,
-  type EventWrite,
-  type ParsedClubCsv,
   type PasswordChangeFields,
-  type TransactionWrite,
 } from "@myclub/shared";
-import { Camera, ChevronDown, House, Key, Table, User, X, type LucideIcon } from "lucide-react";
+import { Camera, ChevronDown, House, Key, User, X, type LucideIcon } from "lucide-react";
 import {
   Accordion,
   Avatar,
@@ -47,7 +36,6 @@ import {
   TextArea,
   TextField,
 } from "@heroui/react";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 type ClubFieldErrors = {
@@ -59,21 +47,8 @@ type ClubFieldErrors = {
   attendance?: string;
 };
 
-const importTargets: Record<
-  CsvImportKind,
-  { button: string; toast: "Roster" | "Event" | "Finance"; href: string; testId: string }
-> = {
-  roster: { button: "Upload roster CSV", toast: "Roster", href: "/roster", testId: "settings-roster-csv" },
-  events: { button: "Upload matches CSV", toast: "Event", href: "/calendar", testId: "settings-events-csv" },
-  finance: { button: "Upload finance CSV", toast: "Finance", href: "/finance", testId: "settings-finance-csv" },
-};
-
 function isImageFile(file: File) {
   return file.type === "image/jpeg" || file.type === "image/png";
-}
-
-function isCsvFile(file: File) {
-  return file.name.toLowerCase().endsWith(".csv") || file.type === "text/csv";
 }
 
 function imageError(message: string) {
@@ -87,7 +62,6 @@ function imageError(message: string) {
 
 export default function AccountPage() {
   const session = useSession();
-  const router = useRouter();
   const manager = managesClub(session.role);
   const displayName = session.user?.name ?? "";
 
@@ -105,7 +79,6 @@ export default function AccountPage() {
           <PersonalSection />
           <PasswordSection />
           {manager ? <ClubSection /> : null}
-          {manager ? <DataSection onImported={(href) => router.push(href)} /> : null}
         </Accordion>
       </Surface>
     </>
@@ -324,7 +297,6 @@ function PersonalSection() {
     </Accordion.Item>
   );
 }
-
 function PasswordSection() {
   const session = useSession();
   const [fields, setFields] = useState<PasswordChangeFields>({
@@ -770,97 +742,6 @@ function ClubSection() {
               </Button>
             </div>
           </Form>
-        </Accordion.Body>
-      </Accordion.Panel>
-    </Accordion.Item>
-  );
-}
-
-function DataSection({ onImported }: { onImported: (href: string) => void }) {
-  const session = useSession();
-  const inputs = useRef<Partial<Record<CsvImportKind, HTMLInputElement | null>>>({});
-  const [errors, setErrors] = useState<Partial<Record<CsvImportKind, string>>>({});
-  const [preview, setPreview] = useState<{ kind: CsvImportKind; parsed: ParsedClubCsv } | null>(null);
-  const [pending, setPending] = useState(false);
-
-  async function onFile(kind: CsvImportKind, event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    if (!isCsvFile(file)) {
-      setErrors((current) => ({ ...current, [kind]: "Upload a CSV file." }));
-      return;
-    }
-    setErrors((current) => ({ ...current, [kind]: undefined }));
-    const parsed = parseClubCsv(kind, await file.text());
-    setPreview({ kind, parsed });
-  }
-
-  async function onConfirm() {
-    if (!preview || !session.token || !session.clubId || csvImportBlocked(preview.parsed) || pending) return;
-    const target = importTargets[preview.kind];
-    const body =
-      preview.kind === "roster"
-        ? { players: parsedImportValues<ClubImportPlayer>(preview.parsed) }
-        : preview.kind === "finance"
-          ? { transactions: parsedImportValues<TransactionWrite>(preview.parsed) }
-          : { events: parsedImportValues<EventWrite>(preview.parsed) };
-    setPending(true);
-    try {
-      await api.importClubData(session.token, session.clubId, body);
-      const href = target.href;
-      setPreview(null);
-      notifyImported(target.toast, () => onImported(href));
-    } catch {
-      notifyImportFailed(target.toast);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return (
-    <Accordion.Item id="data">
-      <Accordion.Heading>
-        <SectionTrigger icon={Table} label="Data" />
-      </Accordion.Heading>
-      <Accordion.Panel>
-        <Accordion.Body>
-          <div className="stack" data-testid="settings-data">
-            {(Object.keys(importTargets) as CsvImportKind[]).map((kind) => {
-              const target = importTargets[kind];
-              return (
-                <div key={kind} className="field" data-invalid={errors[kind] ? "true" : undefined}>
-                  <input
-                    ref={(node) => {
-                      inputs.current[kind] = node;
-                    }}
-                    accept=".csv,text/csv"
-                    data-testid={target.testId}
-                    hidden
-                    type="file"
-                    onChange={(event) => void onFile(kind, event)}
-                  />
-                  <Button type="button" variant="outline" onPress={() => inputs.current[kind]?.click()}>
-                    {target.button}
-                  </Button>
-                  {errors[kind] ? (
-                    <span className="field-error" role="alert">
-                      {errors[kind]}
-                    </span>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
-          <SettingsImportModal
-            parsed={preview?.parsed ?? null}
-            pending={pending}
-            title={`${importTargets[preview?.kind ?? "roster"].toast} import`}
-            onCancel={() => {
-              if (!pending) setPreview(null);
-            }}
-            onConfirm={() => void onConfirm()}
-          />
         </Accordion.Body>
       </Accordion.Panel>
     </Accordion.Item>

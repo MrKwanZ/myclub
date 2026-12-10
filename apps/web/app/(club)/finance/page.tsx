@@ -2,7 +2,7 @@
 
 import { ChoiceMenu } from "@/components/ChoiceMenu";
 import { ResponsiveModalContainer } from "@/components/ResponsiveModal";
-import { CreateAction } from "@/components/CreateAction";
+import { ImportCreateAction } from "@/components/ImportCreateAction";
 import { NotificationCentre } from "@/components/NotificationCentre";
 import { FinanceOverviewSkeleton, TableSkeleton } from "@/components/PageSkeletons";
 import {
@@ -36,7 +36,7 @@ import {
   type FinanceFilters,
   type Transaction,
 } from "@myclub/shared";
-import { CircleDollarSign, EllipsisVertical, Pencil, Trash2 } from "lucide-react";
+import { CreditCardPlus, EllipsisVertical, Pencil, Trash2 } from "lucide-react";
 import {
   Button,
   Calendar,
@@ -311,11 +311,12 @@ export default function FinancePage() {
         </div>
         <div className="page-actions">
           <NotificationCentre />
-          <CreateAction
-            icon={CircleDollarSign}
+          <ImportCreateAction
+            kind="finance"
+            icon={CreditCardPlus}
             label="Create Transaction"
-            tooltip="New Transaction"
-            onPress={openCreate}
+            onCreate={openCreate}
+            onImported={load}
           />
         </div>
       </div>

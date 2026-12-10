@@ -393,16 +393,6 @@ html.dark body { background: var(--canvas-soft); color: var(--ink); }
 .notification-item[data-variant="success"] .notification-dot { background: var(--green); }
 .notification-item[data-variant="danger"] .notification-dot { background: var(--danger); }
 .notification-item[data-variant="warning"] .notification-dot { background: var(--orange); }
-.toast-link {
-  background: none;
-  border: 0;
-  padding: 0;
-  margin: 0;
-  color: inherit;
-  font: inherit;
-  text-align: inherit;
-  cursor: pointer;
-}
 .settings-profile {
   display: flex;
   flex-direction: column;

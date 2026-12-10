@@ -6,6 +6,8 @@ MyClub is a multi-tenant club management platform for amateur sports teams. Its 
 
 One account can belong to multiple clubs with different roles (such as managing one club and playing for another), with a club switcher to move between memberships.
 
+- **Landing page.** Visitors sign in or create a club from the home page. An active session stays on that page, and Sign in / Create your club become a single Manage Your Club action that opens the club home.
+
 - **Notification centre.** Collects club announcements, in-app alerts, and upcoming event or RSVP reminders from the past 3 days, with quick links to relevant pages such as attendance or the calendar.
 
 ### Super Admin
@@ -16,7 +18,9 @@ One account can belong to multiple clubs with different roles (such as managing 
 
 Managers run club operations from the web app.
 
-- **Club & Account.** Register a new club via a guided flow (`/register`) with optional CSV bulk imports for roster, finances, and events. Manage personal profile, password, light/dark theme, club branding (logo, jerseys, attendance alert threshold), and additional CSV imports from `/account`.
+- **Club & Account.** Register a new club via a guided flow (`/register`) with optional CSV bulk imports for roster, finances, and events. Manage personal profile, password, light/dark theme, and club branding (logo, jerseys, attendance alert threshold) from `/account`.
+- **CSV imports.** Managers can choose Import from the create menu on Roster, Calendar, and Finance. The page previews and validates the CSV, then saves only after confirmation and refreshes the displayed data.
+- **Duplicate roster imports.** If the name (ignoring case) and shirt number both match an existing player, the import asks before updating. Yes updates the supplied fields on the existing player and creates new rows in the same import. No returns to the preview without saving anything. Blank fields leave existing values unchanged.
 - **Roster.** Maintain the club player list with positions, shirt numbers, contact details, match stats, status (active, injured, or on leave), and recent attendance history, with sorting, filtering, and search.
 - **Player Information View.** Inspect a player's full profile (`/roster/[playerId]`), including attendance rate, goalkeeper save percentage, and private manager/player comments and performance goals, as well as account linking and edit/delete actions.
 - **Calendar.** Schedule training, matches, friendlies, and leisure events, record match opponents and scores (automatically deriving win, loss, or draw outcomes), and view attached matchday lineups.

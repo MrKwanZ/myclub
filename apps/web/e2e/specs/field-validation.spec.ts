@@ -75,7 +75,8 @@ test.describe("Field validation and FieldError highlighting", () => {
 
     // Roster
     await page.goto("/roster");
-    await page.getByRole("button", { name: /^(Create Player|New Player)$/ }).click();
+    await page.getByRole("button", { name: "Create Player", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Create Player", exact: true }).click();
     const modal = page.getByRole("dialog");
     const playerNameInput = modal.getByLabel("Name");
     await playerNameInput.focus();
@@ -91,7 +92,8 @@ test.describe("Field validation and FieldError highlighting", () => {
 
     // Calendar
     await page.goto("/calendar");
-    await page.getByRole("button", { name: "New Event" }).click();
+    await page.getByRole("button", { name: "New Event", exact: true }).click();
+    await page.getByRole("menuitem", { name: "New Event", exact: true }).click();
     const eventModal = page.getByRole("dialog");
     const eventNameInput = eventModal.getByLabel("Event Name");
     await eventNameInput.focus();
@@ -101,9 +103,10 @@ test.describe("Field validation and FieldError highlighting", () => {
 
     // Finance
     await page.goto("/finance");
-    await page.getByRole("button", { name: /^(Create Transaction|New Transaction)$/ }).click();
+    await page.getByRole("button", { name: "Create Transaction", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Create Transaction", exact: true }).click();
     const txModal = page.getByRole("dialog");
-    const txAmountInput = txModal.getByLabel("Amount");
+    const txAmountInput = txModal.getByRole("textbox", { name: "Amount", exact: true });
     await txAmountInput.fill("0");
     await txAmountInput.blur();
     await expect(txAmountInput).toHaveAttribute("aria-invalid", "true");

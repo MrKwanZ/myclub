@@ -1,25 +1,22 @@
 "use client";
 
-import {
-  Calendar,
-  ChartColumn,
-  ChevronDown,
-  ChevronUp,
-  CircleCheck,
-  Users,
-} from "lucide-react";
-import { Accordion, Button, Drawer } from "@heroui/react";
+import { Calendar, ChartColumn, CircleCheck, Users } from "lucide-react";
+import { Button, Drawer } from "@heroui/react";
 import { animate } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useSession } from "@/lib/session";
 import { TaglineReveal } from "./TaglineReveal";
 
 const navLinks = [
   { id: "steps", href: "#steps", label: "How it works" },
   { id: "benefits", href: "#benefits", label: "Benefits" },
-  { id: "faq", href: "#faq", label: "FAQ" },
 ] as const;
+
+function clubHomeHref(role: string | null) {
+  return role === "player" ? "/play" : "/dashboard";
+}
 
 const benefits = [
   {
@@ -59,39 +56,6 @@ const steps = [
   },
 ] as const;
 
-const faqs = [
-  {
-    question: "Who is MyClub for?",
-    answer:
-      "Amateur club managers and players. Managers run the roster, schedule, lineups, inventory, and finances in the browser, while players reply to events, check fixtures, and report injuries or leave from the mobile app or browser.",
-  },
-  {
-    question: "Can players use MyClub on a phone?",
-    answer:
-      "Yes. Players can use the Expo mobile app or any mobile browser to view fixtures, reply to training and matches (up to 12 hours before start), and update injury or leave status.",
-  },
-  {
-    question: "What can managers run from the web?",
-    answer:
-      "Managers can run the full club in the browser: roster and player profiles, monthly calendar, attendance tracking, match scores, a drag-and-drop 11-player lineup builder, income and expense records, equipment inventory, and club announcements.",
-  },
-  {
-    question: "How do players get access?",
-    answer:
-      "Add players during club registration via CSV import or from the Roster page. Create a new login with a password for each player, or leave the password blank to link an email that already has a MyClub account.",
-  },
-  {
-    question: "Can one person manage more than one club?",
-    answer:
-      "Yes. One login can belong to multiple clubs with different roles—such as managing one club and playing for another. A club switcher appears automatically whenever an account has more than one membership.",
-  },
-  {
-    question: "Does MyClub track attendance and club finances?",
-    answer:
-      "Yes. Attendance rates update from player replies and manager marks (with late counted as attended), match results derive from recorded scores, and your club balance is calculated directly from logged income and expense transactions.",
-  },
-] as const;
-
 const tagline = ["Players. Fixtures. Financials.", "All in One Place."];
 
 function Reveal({ children }: { children: React.ReactNode }) {
@@ -127,6 +91,9 @@ function Reveal({ children }: { children: React.ReactNode }) {
 
 export function LandingPage() {
   const router = useRouter();
+  const session = useSession();
+  const signedIn = session.status === "in";
+  const homeHref = clubHomeHref(session.role);
   const [active, setActive] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [blurred, setBlurred] = useState(false);
@@ -262,15 +229,26 @@ export function LandingPage() {
             ))}
           </nav>
           <div className="lp-nav-actions">
-            <Link href="/login" className="lp-nav-link title-4">
-              Sign in
-            </Link>
-            <Link
-              href="/register"
-              className="lp-button lp-button-primary button-sm lp-nav-cta"
-            >
-              Create your club
-            </Link>
+            {signedIn ? (
+              <Link
+                href={homeHref}
+                className="lp-button lp-button-primary button-sm lp-nav-cta"
+              >
+                Manage Your Club
+              </Link>
+            ) : (
+              <>
+                <Link href="/login" className="lp-nav-link title-4">
+                  Sign in
+                </Link>
+                <Link
+                  href="/register"
+                  className="lp-button lp-button-primary button-sm lp-nav-cta"
+                >
+                  Create your club
+                </Link>
+              </>
+            )}
           </div>
           <button
             type="button"
@@ -311,20 +289,32 @@ export function LandingPage() {
                 ))}
               </nav>
               <div className="lp-drawer-actions">
-                <Link
-                  href="/register"
-                  className="lp-button lp-button-primary button-md lp-drawer-cta"
-                  onClick={() => setOpen(false)}
-                >
-                  Create your club
-                </Link>
-                <Link
-                  href="/login"
-                  className="lp-drawer-signin button-md"
-                  onClick={() => setOpen(false)}
-                >
-                  Sign in
-                </Link>
+                {signedIn ? (
+                  <Link
+                    href={homeHref}
+                    className="lp-button lp-button-primary button-md lp-drawer-cta"
+                    onClick={() => setOpen(false)}
+                  >
+                    Manage Your Club
+                  </Link>
+                ) : (
+                  <>
+                    <Link
+                      href="/register"
+                      className="lp-button lp-button-primary button-md lp-drawer-cta"
+                      onClick={() => setOpen(false)}
+                    >
+                      Create your club
+                    </Link>
+                    <Link
+                      href="/login"
+                      className="lp-drawer-signin button-md"
+                      onClick={() => setOpen(false)}
+                    >
+                      Sign in
+                    </Link>
+                  </>
+                )}
               </div>
             </Drawer.Body>
           </Drawer.Dialog>
@@ -349,16 +339,28 @@ export function LandingPage() {
               </p>
             </div>
             <div className="lp-hero-actions">
-              <Button
-                size="lg"
-                className="lp-hero-cta"
-                onPress={() => router.push("/register")}
-              >
-                Create your club
-              </Button>
-              <Link href="/login" className="lp-hero-signin button-md">
-                Sign in
-              </Link>
+              {signedIn ? (
+                <Button
+                  size="lg"
+                  className="lp-hero-cta"
+                  onPress={() => router.push(homeHref)}
+                >
+                  Manage Your Club
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    size="lg"
+                    className="lp-hero-cta"
+                    onPress={() => router.push("/register")}
+                  >
+                    Create your club
+                  </Button>
+                  <Link href="/login" className="lp-hero-signin button-md">
+                    Sign in
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </section>
@@ -431,50 +433,6 @@ export function LandingPage() {
           </section>
         </Reveal>
 
-        <Reveal>
-          <section id="faq" className="lp-section" aria-labelledby="faq-title">
-            <div className="lp-wrap">
-              <div className="lp-section-intro lp-faq-intro">
-                <h2 id="faq-title" className="heading-3">
-                  FAQ
-                </h2>
-              </div>
-              <div className="lp-faq">
-                <Accordion className="lp-faq-accordion" variant="surface">
-                  {faqs.map((item) => (
-                    <Accordion.Item key={item.question} id={item.question}>
-                      <Accordion.Heading>
-                        <Accordion.Trigger className="title-2">
-                          {item.question}
-                          <Accordion.Indicator className="lp-faq-indicator">
-                            <span>
-                              <ChevronDown
-                                aria-hidden="true"
-                                className="lp-faq-chevron lp-faq-chevron-down"
-                                size={16}
-                              />
-                              <ChevronUp
-                                aria-hidden="true"
-                                className="lp-faq-chevron lp-faq-chevron-up"
-                                size={16}
-                              />
-                            </span>
-                          </Accordion.Indicator>
-                        </Accordion.Trigger>
-                      </Accordion.Heading>
-                      <Accordion.Panel>
-                        <Accordion.Body className="body-3">
-                          {item.answer}
-                        </Accordion.Body>
-                      </Accordion.Panel>
-                    </Accordion.Item>
-                  ))}
-                </Accordion>
-              </div>
-            </div>
-          </section>
-        </Reveal>
-
         <section className="lp-final-band" aria-labelledby="final-title">
           <img
             className="lp-final-photo"
@@ -490,13 +448,23 @@ export function LandingPage() {
                   Start managing your club now.
                 </span>
               </h2>
-              <Button
-                size="lg"
-                className="lp-hero-cta"
-                onPress={() => router.push("/register")}
-              >
-                Create your club
-              </Button>
+              {signedIn ? (
+                <Button
+                  size="lg"
+                  className="lp-hero-cta"
+                  onPress={() => router.push(homeHref)}
+                >
+                  Manage Your Club
+                </Button>
+              ) : (
+                <Button
+                  size="lg"
+                  className="lp-hero-cta"
+                  onPress={() => router.push("/register")}
+                >
+                  Create your club
+                </Button>
+              )}
             </div>
           </div>
         </section>
@@ -510,15 +478,26 @@ export function LandingPage() {
               place.
             </p>
             <div className="lp-footer-actions">
-              <Link
-                href="/register"
-                className="lp-button lp-button-primary button-sm lp-footer-cta"
-              >
-                Create your club
-              </Link>
-              <Link href="/login" className="lp-footer-link title-4">
-                Sign in
-              </Link>
+              {signedIn ? (
+                <Link
+                  href={homeHref}
+                  className="lp-button lp-button-primary button-sm lp-footer-cta"
+                >
+                  Manage Your Club
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    href="/register"
+                    className="lp-button lp-button-primary button-sm lp-footer-cta"
+                  >
+                    Create your club
+                  </Link>
+                  <Link href="/login" className="lp-footer-link title-4">
+                    Sign in
+                  </Link>
+                </>
+              )}
             </div>
           </div>
           <nav aria-label="Footer navigation">

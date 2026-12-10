@@ -90,7 +90,7 @@ export async function syncPlayerAttendance(playerId: string, clubId: string, db:
   });
 }
 
-export async function dropFutureUnanswered(playerId: string, db: PrismaClient = prisma) {
+export async function dropFutureUnanswered(playerId: string, db: Pick<PrismaClient, "attendance"> = prisma) {
   await db.attendance.deleteMany({
     where: {
       playerId,

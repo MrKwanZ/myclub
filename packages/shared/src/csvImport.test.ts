@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { csvImportBlocked, parseClubCsv, parseCsv, parsedImportValues, type ClubImportPlayer, type EventWrite, type TransactionWrite } from "./index.ts";
+import {
+  clubImportSchema, csvImportBlocked, parseClubCsv, parseCsv, parsedImportValues, rosterImportRows,
+  type ClubImportPlayer, type EventWrite, type TransactionWrite,
+} from "./index.ts";
 
 describe("parseCsv", () => {
   it("keeps quoted commas, escaped quotes, and a leading BOM", () => {
@@ -45,6 +48,15 @@ describe("roster csv", () => {
     assert.equal(player?.position, "Goalkeeper");
     assert.equal(player?.status, "left");
     assert.equal(player?.contact, "555-0100");
+  });
+
+  it("preserves omitted fields during duplicate updates but includes explicit zeroes", () => {
+    const parsed = parseClubCsv("roster", "Name,Number,Position,Contact,Goals\nAlex,0,DEF,,0\n");
+    const players = rosterImportRows(parsed);
+    assert.deepEqual(clubImportSchema.parse({ players, confirmedPlayerIds: [] }).players, [
+      { name: "Alex", shirtNumber: 0, position: "Defender", goals: 0 },
+    ]);
+    assert.deepEqual(rosterImportRows(parseClubCsv("roster", "Name,Number\nAlex,100\n")), []);
   });
 
   it("reads goals, assists, cards, minutes, and saves", () => {

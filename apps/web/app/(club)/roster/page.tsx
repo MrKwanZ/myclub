@@ -1,6 +1,6 @@
 "use client";
 
-import { CreateAction } from "@/components/CreateAction";
+import { ImportCreateAction } from "@/components/ImportCreateAction";
 import { NotificationCentre } from "@/components/NotificationCentre";
 import { TableSkeleton } from "@/components/PageSkeletons";
 import { PlayerFormModal } from "@/components/PlayerFormModal";
@@ -22,7 +22,7 @@ import {
   type Player,
   type RosterFilters,
 } from "@myclub/shared";
-import { User } from "lucide-react";
+import { UserRoundPlus } from "lucide-react";
 import { Chip, Link, Spinner, Table } from "@heroui/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -86,11 +86,12 @@ export default function RosterPage() {
         </div>
         <div className="page-actions">
           <NotificationCentre />
-          <CreateAction
-            icon={User}
+          <ImportCreateAction
+            kind="roster"
+            icon={UserRoundPlus}
             label="Create Player"
-            tooltip="New Player"
-            onPress={() => setCreating(true)}
+            onCreate={() => setCreating(true)}
+            onImported={load}
           />
         </div>
       </div>

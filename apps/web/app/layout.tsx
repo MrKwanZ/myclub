@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import { Toasts } from "@/components/Toasts";
 import { SessionProvider } from "@/lib/session";
-import { TOKEN_KEY } from "@/lib/storage";
 import "./globals.css";
 
 const description = "Plan sessions and matches, track player attendance, and manage club finances with MyClub.";
@@ -30,10 +29,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <body>
-        <Script id="mc-auth-flag" strategy="beforeInteractive">
-          {`try{if(localStorage.getItem(${JSON.stringify(TOKEN_KEY)}))document.documentElement.classList.add("mc-auth");if(localStorage.getItem("mc-theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}`}
+        <Script id="mc-theme-flag" strategy="beforeInteractive">
+          {`try{if(localStorage.getItem("mc-theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}`}
         </Script>
-        <style>{`.lp-auth-hold{display:none}html.mc-auth .lp-auth-hold{display:block}html.mc-auth .lp-guest{display:none}`}</style>
         <SessionProvider>
           {children}
           <Toasts />

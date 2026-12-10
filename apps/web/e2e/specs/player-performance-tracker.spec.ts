@@ -41,7 +41,8 @@ test.describe("Player Performance Tracker", () => {
     );
 
     await page.goto("/roster");
-    await page.getByRole("button", { name: /^(Create Player|New Player)$/ }).click();
+    await page.getByRole("button", { name: "Create Player", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Create Player", exact: true }).click();
     const createDialog = page.getByRole("dialog");
 
     const createComments = createDialog.locator('textarea[name="comments"]');

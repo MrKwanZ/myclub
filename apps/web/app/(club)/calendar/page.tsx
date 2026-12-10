@@ -2,7 +2,7 @@
 
 import { ChoiceMenu } from "@/components/ChoiceMenu";
 import { ResponsiveModalContainer } from "@/components/ResponsiveModal";
-import { CreateAction } from "@/components/CreateAction";
+import { ImportCreateAction } from "@/components/ImportCreateAction";
 import { ShowLineupButton } from "@/components/LineupPreviewModal";
 import { NotificationCentre } from "@/components/NotificationCentre";
 import { CalendarSkeleton } from "@/components/PageSkeletons";
@@ -29,7 +29,7 @@ import {
   type ClubEvent,
   type EventType,
 } from "@myclub/shared";
-import { Calendar as CalendarIcon, Clock, Pencil } from "lucide-react";
+import { CalendarPlus, Clock, Pencil } from "lucide-react";
 import {
   Button,
   Calendar,
@@ -166,7 +166,7 @@ function ManagerCalendar() {
           </div>
           <div className="page-actions">
             <NotificationCentre />
-            <CreateAction icon={CalendarIcon} isDisabled label="New Event" tooltip="New Event" />
+            <ImportCreateAction kind="events" icon={CalendarPlus} isDisabled label="New Event" />
           </div>
         </div>
         <CalendarSkeleton />
@@ -198,11 +198,12 @@ function ManagerCalendar() {
         </div>
         <div className="page-actions">
           <NotificationCentre />
-          <CreateAction
-            icon={CalendarIcon}
+          <ImportCreateAction
+            kind="events"
+            icon={CalendarPlus}
             label="New Event"
-            tooltip="New Event"
-            onPress={() => setEventOpen(true)}
+            onCreate={() => setEventOpen(true)}
+            onImported={reload}
           />
         </div>
       </div>

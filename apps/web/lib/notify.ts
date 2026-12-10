@@ -11,7 +11,6 @@ import {
   type NotificationVariant,
 } from "@myclub/shared";
 import { toast } from "@heroui/react";
-import { createElement } from "react";
 
 type ShowOptions = {
   variant?: NotificationVariant;
@@ -20,7 +19,6 @@ type ShowOptions = {
   eventDate?: string | null;
   token?: string;
   clubId?: string | null;
-  onPress?: () => void;
   timeout?: number;
 };
 
@@ -28,17 +26,14 @@ const pending = new Set<Promise<unknown>>();
 
 function show(title: string, options: ShowOptions = {}) {
   const variant = options.variant ?? "default";
-  const message = options.onPress
-    ? createElement("button", { type: "button", className: "toast-link", onClick: options.onPress }, title)
-    : title;
   const toastOptions = {
     ...(options.description ? { description: options.description } : {}),
     ...(options.timeout != null ? { timeout: options.timeout } : {}),
   };
-  if (variant === "success") toast.success(message, toastOptions);
-  else if (variant === "danger") toast.danger(message, toastOptions);
-  else if (variant === "warning") toast.warning(message, toastOptions);
-  else toast(message, { ...toastOptions, variant: "default" });
+  if (variant === "success") toast.success(title, toastOptions);
+  else if (variant === "danger") toast.danger(title, toastOptions);
+  else if (variant === "warning") toast.warning(title, toastOptions);
+  else toast(title, { ...toastOptions, variant: "default" });
   record(title, variant, options);
 }
 
@@ -119,10 +114,9 @@ export function notifyEquipmentAdded() {
   show("Equipment added", { variant: "success" });
 }
 
-export function notifyImported(kind: "Roster" | "Event" | "Finance", onView: () => void) {
-  show(`${kind} data uploaded successfully. Click to view.`, {
+export function notifyImported(kind: "Roster" | "Event" | "Finance") {
+  show(`${kind} data uploaded successfully.`, {
     variant: "success",
-    onPress: onView,
     timeout: 8000,
   });
 }

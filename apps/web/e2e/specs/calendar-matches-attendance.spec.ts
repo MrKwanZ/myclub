@@ -48,7 +48,8 @@ test.describe("Manager Calendar, Matches & Attendance", () => {
     const todayCell = page.getByTestId(`calendar-cell-${offsetDaysISO(0)}`);
     await expect(todayCell).toBeVisible();
 
-    await page.getByRole("button", { name: "New Event" }).click();
+    await page.getByRole("button", { name: "New Event", exact: true }).click();
+    await page.getByRole("menuitem", { name: "New Event", exact: true }).click();
     const modal = page.getByRole("dialog");
     await modal.getByLabel("Event Name").fill("Friday Fitness");
     await modal.getByLabel("Location").fill("Track Field");
@@ -58,10 +59,10 @@ test.describe("Manager Calendar, Matches & Attendance", () => {
 
     const created = page.locator("article").filter({ hasText: "Friday Fitness" });
     await created.getByRole("button", { name: "Edit" }).click();
-    const editEvent = page.getByRole("dialog");
+    const editEvent = page.getByRole("dialog", { name: "Edit Event" });
     await expect(editEvent.locator('input[type="time"]')).toHaveCount(0);
-    await expect(editEvent.getByRole("spinbutton", { name: "19 Time" })).toBeVisible();
-    await expect(editEvent.getByRole("spinbutton", { name: "00 Time" })).toBeVisible();
+    await expect(editEvent.getByRole("spinbutton", { name: /^hour, Time$/i })).toHaveText("19");
+    await expect(editEvent.getByRole("spinbutton", { name: /^minute, Time$/i })).toHaveText("00");
     await page.keyboard.press("Escape");
     await expect(editEvent).toBeHidden();
 
@@ -74,7 +75,8 @@ test.describe("Manager Calendar, Matches & Attendance", () => {
     await ourScoreInputs.nth(0).fill("2");
     await theirScoreInputs.nth(0).fill("0");
     await page.getByRole("button", { name: "Save result" }).first().click();
-    await expect(page.getByText(/win/i).first()).toBeVisible();
+    const savedScore = page.getByRole("row", { name: /United FC/ }).getByText("2–0", { exact: true });
+    await expect(savedScore).toHaveClass("score-win");
 
     // 3. Attendance: mark p1 present and p2 late -> both count as attended
     await page.goto("/attendance");

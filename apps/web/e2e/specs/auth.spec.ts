@@ -7,15 +7,20 @@ import { SEED } from "../fixtures/seed";
 test.describe("Public landing, registration, login, and sign out", () => {
   test("landing page renders key sections, privacy link, and mobile drawer", async ({ page }, testInfo) => {
     await page.goto("/");
+    await expect(page.getByRole("heading", { name: /Run your club/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: "FAQ" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "FAQ" })).toHaveCount(0);
     if (testInfo.project.name === "chromium-mobile") {
       await page.getByRole("button", { name: /menu|open/i }).first().click();
-      await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
-      await expect(page.getByRole("link", { name: "Create your club" })).toBeVisible();
-      await page.getByRole("button", { name: "Close menu" }).click();
+      const menu = page.getByRole("dialog", { name: "Mobile navigation" });
+      await expect(menu.getByRole("link", { name: "Sign in" })).toBeVisible();
+      await expect(menu.getByRole("link", { name: "Create your club" })).toBeVisible();
+      await expect(menu.getByRole("link", { name: "FAQ" })).toHaveCount(0);
+      await page.getByRole("dialog", { name: "Mobile navigation" }).getByRole("button", { name: "Close menu" }).click();
     } else {
-      await expect(page.getByRole("link", { name: "START NOW" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Create your club" }).first()).toBeVisible();
+      await expect(page.getByRole("button", { name: "Create your club" }).first()).toBeVisible();
     }
-    await expect(page.getByRole("heading", { name: /Manage club resources/i })).toBeVisible();
 
     await page.getByRole("link", { name: /Privacy/i }).click();
     await expect(page).toHaveURL(/\/privacy/);
@@ -56,10 +61,12 @@ test.describe("Public landing, registration, login, and sign out", () => {
     await auth.login(SEED.manager.email, SEED.manager.password);
     await expect(page).toHaveURL(/\/dashboard/);
 
-    // Signed-in user visiting / auto-redirects to /dashboard
     await page.goto("/");
-    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("link", { name: "Manage Your Club" }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Manage Your Club" }).first()).toBeVisible();
 
+    await page.goto("/dashboard");
     await shell.signOut();
     const token = await page.evaluate(() => localStorage.getItem("myclub_token"));
     expect(token).toBeNull();

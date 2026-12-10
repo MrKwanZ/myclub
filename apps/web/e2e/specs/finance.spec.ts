@@ -37,7 +37,8 @@ test.describe("Manager Finance", () => {
     await expect(page.getByRole("row").filter({ hasText: "Sponsor Grant" })).toContainText("$1,000");
 
     // Add an expense transaction
-    await page.getByRole("button", { name: /^(Create Transaction|New Transaction)$/ }).click();
+    await page.getByRole("button", { name: "Create Transaction", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Create Transaction", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("button", { name: "Calendar Date" })).toBeVisible();
     await dialog.getByLabel("Name").fill("Pitch Rental");

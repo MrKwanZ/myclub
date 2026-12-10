@@ -30,7 +30,7 @@ One login covers every club a person belongs to. The same person can manage one 
 
 Managers use the Next.js web app. Players use the Expo app on the phone, or the same flows in the browser. The design language adapts between those two clients.
 
-A person creates a club from the browser, then adds players and a login for each one. Leaving the password blank links an email that already has an account. Optional CSV imports can bring in a roster, a financial table, and an event schedule before the club is created, and the same kinds of files can be imported later from Account.
+A person creates a club from the browser, then adds players and a login for each one. Leaving the password blank links an email that already has an account. Optional CSV imports can bring in a roster, a financial table, and an event schedule before the club is created. Managers can also import those files from the create menus on Roster, Finance, and Calendar.
 
 The club week is training, matches, friendlies, and leisure events, with a place, a start time, and notes. Matches record an opponent and a score. The result is written from the score. A manager can attach a pitch lineup to an incoming match or friendly. Players reply to each event. A manager can also mark attendance.
 

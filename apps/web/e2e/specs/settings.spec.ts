@@ -11,8 +11,6 @@ const TINY_PNG = Buffer.from(
   "base64",
 );
 
-const ROSTER_CSV = "Player,Shirt No.,Nickname\nAlex Keeper,1,AK\n";
-
 async function openAs(page: Page, token: string, clubId: string, path = "/account") {
   await page.addInitScript(
     ([tKey, cKey, tVal, cVal]) => {
@@ -29,6 +27,9 @@ test.describe("Club settings", () => {
     const mgr = await api.bootstrapManagerClub("account");
     await openAs(page, mgr.token, mgr.clubId, "/dashboard");
     const shell = new ShellPage(page);
+    if ((page.viewportSize()?.width ?? 1280) <= 768) {
+      await expect(page.getByTestId("nav-menu")).toBeVisible();
+    }
     await shell.openMenu();
     const accountLink = page.getByTestId("account-link");
     await expect(accountLink).toBeVisible();
@@ -48,10 +49,10 @@ test.describe("Club settings", () => {
     const main = page.locator("main.main");
     const surfaceBox = await surface.boundingBox();
     const mainBox = await main.boundingBox();
+    const compact = (page.viewportSize()?.width ?? 1280) <= 768;
     expect(surfaceBox && mainBox).toBeTruthy();
     if (surfaceBox && mainBox) {
       const ratio = surfaceBox.width / mainBox.width;
-      const compact = (page.viewportSize()?.width ?? 1280) <= 768;
       if (compact) expect(ratio).toBeGreaterThan(0.95);
       else expect(ratio).toBeCloseTo(0.8, 1);
       expect(surfaceBox.x + surfaceBox.width / 2).toBeCloseTo(mainBox.x + mainBox.width / 2, 0);
@@ -78,8 +79,12 @@ test.describe("Club settings", () => {
     const jerseyButton = club.getByRole("button", { name: "Upload Jersey" });
     const logoBox = await logoButton.boundingBox();
     const jerseyBox = await jerseyButton.boundingBox();
-    expect(logoBox && jerseyBox && jerseyBox.x > logoBox.x).toBe(true);
-    expect(logoBox && jerseyBox && Math.abs(logoBox.y - jerseyBox.y) < 12).toBe(true);
+    if (compact) {
+      expect(logoBox && jerseyBox && jerseyBox.y > logoBox.y).toBe(true);
+    } else {
+      expect(logoBox && jerseyBox && jerseyBox.x > logoBox.x).toBe(true);
+      expect(logoBox && jerseyBox && Math.abs(logoBox.y - jerseyBox.y) < 12).toBe(true);
+    }
 
     const updatedName = `Updated ${mgr.clubName}`;
     await club.getByLabel("Club name").fill(updatedName);
@@ -137,46 +142,6 @@ test.describe("Club settings", () => {
     const again = await api.login({ email: mgr.email, password: "Password1234!" });
     expect(again.token).toBeTruthy();
     await expect(api.login({ email: mgr.email, password: mgr.password })).rejects.toThrow(/Incorrect password/);
-  });
-
-  test("csv import waits for confirm and club save does not import again", async ({ page, api }) => {
-    const mgr = await api.bootstrapManagerClub("csvset");
-    await openAs(page, mgr.token, mgr.clubId);
-    await page.getByRole("button", { name: "Data" }).click();
-
-    await page.getByTestId("settings-roster-csv").setInputFiles({
-      name: "roster.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(ROSTER_CSV),
-    });
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText("Below is the data read from your file. Check if the data is correct.")).toBeVisible();
-    await expect(dialog.getByRole("rowheader", { name: "Alex Keeper" })).toBeVisible();
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-    await expect(dialog).toBeHidden();
-
-    await page.goto("/roster");
-    await expect(page.getByText("Alex Keeper")).toHaveCount(0);
-
-    await page.goto("/account");
-    await page.getByRole("button", { name: "Data" }).click();
-    await page.getByTestId("settings-roster-csv").setInputFiles({
-      name: "roster.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(ROSTER_CSV),
-    });
-    await page.getByRole("button", { name: "Confirm" }).click();
-    await page.getByText("Roster data uploaded successfully. Click to view.").click();
-    await expect(page).toHaveURL(/\/roster/);
-    await expect(page.getByText("Alex Keeper")).toBeVisible();
-
-    await page.goto("/account");
-    await page.getByRole("button", { name: "Club" }).click();
-    await expect(page.getByLabel("Club name")).not.toHaveValue("");
-    await page.getByTestId("settings-club").getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Saved successfully").first()).toBeVisible();
-    await page.goto("/roster");
-    await expect(page.getByText("Alex Keeper")).toHaveCount(1);
   });
 
   test("a player under the attendance threshold is warned on the next login", async ({ page, api }) => {
