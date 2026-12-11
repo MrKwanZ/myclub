@@ -57,18 +57,8 @@ import {
   TextField,
 } from "@heroui/react";
 import { parseDate } from "@internationalized/date";
-import {
-  BarElement,
-  CategoryScale,
-  Chart as ChartJS,
-  Legend,
-  LinearScale,
-  Tooltip,
-} from "chart.js";
+import { IncomeExpenseBarChart } from "@/components/charts/BarCharts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bar } from "react-chartjs-2";
-
-ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip, Legend);
 
 const typeOptions = transactionTypes.map((value) => ({
   id: value,
@@ -378,34 +368,7 @@ export default function FinancePage() {
                 <span className="muted finance-overview-caption">Past 12 months balance</span>
               </div>
               <div className="finance-bar-chart" data-testid="income-expense-chart">
-                <Bar
-                  data={{
-                    labels: overview.months.map((point) => point.label),
-                    datasets: [
-                      {
-                        label: "Income",
-                        data: overview.months.map((point) => point.income),
-                        backgroundColor: "#1aae39",
-                        borderRadius: 4,
-                      },
-                      {
-                        label: "Expense",
-                        data: overview.months.map((point) => point.expense),
-                        backgroundColor: "#d31515",
-                        borderRadius: 4,
-                      },
-                    ],
-                  }}
-                  options={{
-                    maintainAspectRatio: false,
-                    plugins: {
-                      legend: { display: false },
-                    },
-                    scales: {
-                      y: { beginAtZero: true },
-                    },
-                  }}
-                />
+                <IncomeExpenseBarChart data={overview.months} />
               </div>
             </Card.Content>
           </Card>

@@ -36,7 +36,7 @@ test.describe("Responsive interface", () => {
     expect(detailsBox!.x).toBeGreaterThanOrEqual(box!.x + box!.width);
   });
 
-  test("tablet and mobile use the drawer, sheet, form-sized modal, and compact actions", async ({ page }, testInfo) => {
+  test("tablet and mobile use the drawer, sheet, centered modal, and compact chrome", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium-desktop", "Viewports are set inside this test.");
 
     for (const width of [700, 390]) {
@@ -44,52 +44,72 @@ test.describe("Responsive interface", () => {
       await page.goto("/dashboard");
 
       const menu = page.getByTestId("nav-menu");
-      const logo = page.getByTestId("club-logo");
       await expect(menu).toBeVisible();
-      await expect(logo).toBeVisible();
-      await expect(menu).not.toContainText("Dashboard");
+      await expect(menu).toHaveClass(/button--ghost/);
+      await expect(page.getByTestId("club-logo")).toHaveCount(0);
+      const greeting = page.getByTestId("mobile-greeting");
+      await expect(greeting).toHaveText(/Good (morning|afternoon|evening), Alex Manager/);
+      const headerBell = page.locator(".mobile-bar [data-testid='notification-centre']");
+      const truncation = await greeting.evaluate((node) => {
+        const el = node as HTMLElement;
+        el.textContent = `Good afternoon, ${"Alexandra Manager ".repeat(8)}`;
+        const overflow = getComputedStyle(el).textOverflow;
+        return {
+          overflow,
+          clipped: el.scrollWidth > el.clientWidth,
+        };
+      });
+      expect(truncation.overflow).toBe("ellipsis");
+      if (width <= 390) {
+        expect(truncation.clipped).toBe(true);
+      }
       const menuBox = await menu.boundingBox();
-      const logoBox = await logo.boundingBox();
-      expect(menuBox && logoBox && logoBox.x + logoBox.width < menuBox.x).toBe(true);
+      const greetingBox = await greeting.boundingBox();
+      const bellBox = await headerBell.boundingBox();
+      expect(menuBox && greetingBox && menuBox.x < greetingBox.x).toBe(true);
+      expect(menuBox && bellBox && bellBox.x > menuBox.x).toBe(true);
+
+      const mobileBar = page.getByTestId("mobile-bar");
+      await expect(mobileBar).toHaveAttribute("data-scrolled", "false");
+      await page.evaluate(() => window.scrollTo(0, 120));
+      await expect(mobileBar).toHaveAttribute("data-scrolled", "true");
+      await expect(mobileBar).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      await expect(mobileBar).not.toHaveCSS("box-shadow", "none");
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(mobileBar).toHaveAttribute("data-scrolled", "false");
+      await expect(mobileBar).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 
       await expect(page.getByRole("navigation", { name: "Club" })).toBeHidden();
+
       await menu.click();
       const drawer = page.getByRole("dialog", { name: "Navigation" });
       await expect(drawer).toBeVisible();
-      await expect(page.locator("[data-slot='drawer-content']")).toHaveAttribute("data-placement", "right");
+      await expect(drawer.getByTestId("club-logo")).toBeVisible();
+      await expect(page.locator("[data-slot='drawer-content']")).toHaveAttribute("data-placement", "left");
       const drawerBox = await drawer.boundingBox();
-      expect(drawerBox && drawerBox.x > 0 && drawerBox.x + drawerBox.width > width - 8).toBe(true);
-      const greeting = page.getByTestId("drawer-greeting");
-      await expect(greeting).toHaveText(/Good (morning|afternoon|evening), Alex Manager/);
-      await expect(greeting).toHaveAttribute("data-slot", "typography");
+      expect(drawerBox && drawerBox.x).toBeLessThan(16);
       const clubNav = drawer.getByRole("navigation", { name: "Club" });
       const accountNav = drawer.getByRole("navigation", { name: "Account" });
-      await expect(clubNav.getByRole("button", { name: "Roster" })).toBeVisible();
+      const roster = clubNav.getByRole("button", { name: "Roster" });
+      await expect(roster).toHaveCSS("justify-content", /start$/);
+      const rosterBox = await roster.boundingBox();
+      const drawerBody = drawer.locator(".nav-drawer-body");
+      const bodyBox = await drawerBody.boundingBox();
+      expect(rosterBox && bodyBox && rosterBox.width > bodyBox.width * 0.88).toBe(true);
+      await expect(drawer.getByTestId("account-link")).toBeVisible();
       await expect(accountNav.getByRole("button", { name: /Sign Out/ })).toBeVisible();
-      const rosterBox = await clubNav.getByRole("button", { name: "Roster" }).boundingBox();
-      const signOutBox = await accountNav.getByRole("button", { name: /Sign Out/ }).boundingBox();
-      expect(rosterBox && signOutBox && rosterBox.y < signOutBox.y).toBe(true);
-      await expect(drawer.getByTestId("club-logo")).toHaveCount(0);
       await page.getByRole("button", { name: "Close menu" }).click();
 
       const announce = page.getByRole("button", { name: "New Announcement" });
       await expect(announce).toBeVisible();
-      await expect(announce).toHaveClass(/button--secondary/);
+      await expect(announce).toHaveClass(/button--primary/);
+      await expect(announce).toHaveClass(/operational-action/);
       const announceBox = await announce.boundingBox();
       expect(announceBox && announceBox.x > width * 0.7 && announceBox.y > 600).toBe(true);
-      await announce.hover();
-      await announce.focus();
-      await expect(page.getByRole("tooltip")).toContainText("New Announcement");
-      await page.mouse.move(0, 0);
 
-      await page.getByRole("button", { name: "Notifications" }).click();
+      await page.getByRole("button", { name: "Notifications" }).first().click();
       const sheet = page.getByRole("dialog", { name: "Notifications" });
       await expect(sheet).toBeVisible();
-      const handle = sheet.locator("[data-slot='sheet-handle']");
-      await expect(handle).toBeVisible();
-      const handleBox = await handle.boundingBox();
-      expect(handleBox && handleBox.y).toBeGreaterThan(844 * 0.65);
-      expect(handleBox && handleBox.y).toBeLessThan(844 * 0.88);
       await page.keyboard.press("Escape");
 
       await announce.click();
@@ -97,36 +117,20 @@ test.describe("Responsive interface", () => {
       await expect(modal).toBeVisible();
       const modalBox = await modal.boundingBox();
       expect(modalBox && modalBox.width).toBeLessThanOrEqual(Math.min(640, width));
-      expect(modalBox && modalBox.height).toBeLessThan(700);
-      expect(modalBox && modalBox.height).toBeGreaterThan(160);
-      const overflow = await page.evaluate(() => {
-        const body = getComputedStyle(document.body).overflow;
-        const root = getComputedStyle(document.documentElement).overflow;
-        return `${body} ${root}`;
-      });
-      expect(overflow).toMatch(/hidden|clip/);
+      expect(modalBox && Math.abs(modalBox.x + modalBox.width / 2 - width / 2) < 48).toBe(true);
       await page.keyboard.press("Escape");
 
       await page.goto("/roster");
       const filter = page.getByRole("button", { name: "Filter" });
       const search = page.getByPlaceholder("Search for player…");
-      const searchField = page.locator(".table-search");
       await expect(filter).toBeVisible();
       await expect(search).toBeVisible();
-      const filterBox = await filter.boundingBox();
-      const searchBox = await searchField.boundingBox();
-      expect(filterBox && searchBox && Math.abs(filterBox.y - searchBox.y) < 16).toBe(true);
-      expect(filterBox && searchBox && filterBox.x < searchBox.x).toBe(true);
-      expect(searchBox && Math.abs(searchBox.width - width * 0.3) < 24).toBe(true);
-      await filter.hover();
-      await filter.focus();
-      await expect(page.getByRole("tooltip")).toContainText("Filter");
-      await expect(filter).not.toContainText("Filter");
 
       const card = page.locator(".card, [data-slot='table']").first();
       if (await card.count()) {
         const cardBox = await card.boundingBox();
-        expect(cardBox && cardBox.width).toBeGreaterThan(width * 0.9);
+        expect(cardBox && cardBox.width).toBeLessThanOrEqual(width - 24);
+        expect(cardBox && cardBox.x).toBeGreaterThanOrEqual(12);
       }
     }
   });

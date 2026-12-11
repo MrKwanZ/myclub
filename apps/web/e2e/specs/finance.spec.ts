@@ -33,7 +33,7 @@ test.describe("Manager Finance", () => {
     await expect(page.getByLabel("Chart legend")).toContainText("Expense");
     await expect(page.getByTestId("past-12-months-balance")).toHaveText("$1,000");
     await expect(page.getByText("Past 12 months balance")).toBeVisible();
-    await expect(page.getByTestId("income-expense-chart").locator("canvas")).toBeVisible();
+    await expect(page.getByTestId("income-expense-chart").locator("svg")).toBeVisible();
     await expect(page.getByRole("row").filter({ hasText: "Sponsor Grant" })).toContainText("$1,000");
 
     // Add an expense transaction
@@ -95,6 +95,6 @@ test.describe("Manager Finance", () => {
     await expect(page.getByTestId("income-value")).toHaveText("$0");
     await expect(page.getByTestId("expense-value")).toHaveText("$250");
     await expect(page.getByTestId("past-12-months-balance")).toHaveText("($250)");
-    await expect(page.getByTestId("income-expense-chart").locator("canvas")).toBeVisible();
+    await expect(page.getByTestId("income-expense-chart").locator("svg")).toBeVisible();
   });
 });

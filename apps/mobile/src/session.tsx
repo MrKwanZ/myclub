@@ -1,4 +1,11 @@
-import type { AuthUser } from "@myclub/shared";
+import {
+  accessibleClubIds,
+  managesClub,
+  pickClubId,
+  roleForClub,
+  type AuthUser,
+  type ClubSummary,
+} from "@myclub/shared";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "./api";
 import { readStored, removeStored, writeStored } from "./storage";
@@ -6,22 +13,47 @@ import { readStored, removeStored, writeStored } from "./storage";
 const TOKEN_KEY = "myclub_token";
 const CLUB_KEY = "myclub_club";
 
-type SessionValue = {
+export interface SessionClubOption {
+  clubId: string;
+  name: string;
+  logoUrl: string;
+  role: string;
+}
+
+export type SessionValue = {
   ready: boolean;
   token: string | null;
   user: AuthUser | null;
   clubId: string | null;
   role: string | null;
-  signIn: (token: string, user: AuthUser) => Promise<void>;
+  isManager: boolean;
+  isAdmin: boolean;
+  clubOptions: SessionClubOption[];
+  activeClub: SessionClubOption | null;
+  signIn: (token: string, user: AuthUser, preferredClubId?: string | null) => Promise<void>;
+  refreshUser: (preferredClubId?: string | null) => Promise<AuthUser | null>;
   signOut: () => Promise<void>;
   setClubId: (clubId: string) => Promise<void>;
 };
 
 const SessionContext = createContext<SessionValue | null>(null);
 
-function pickClub(user: AuthUser, preferred?: string | null) {
-  if (preferred && user.memberships.some((membership) => membership.clubId === preferred)) return preferred;
-  return user.memberships[0]?.clubId ?? null;
+function buildClubOptions(user: AuthUser | null): SessionClubOption[] {
+  if (!user) return [];
+  if (user.isAdmin && user.clubs.length > 0) {
+    return user.clubs.map((club: ClubSummary) => ({
+      clubId: club.id,
+      name: club.name,
+      logoUrl: club.logoUrl,
+      role: "admin",
+    }));
+  }
+  return user.memberships.map((m) => ({
+    clubId: m.clubId,
+    name: m.club.name,
+    logoUrl: m.club.logoUrl,
+    role: m.role,
+  }));
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -31,7 +63,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [clubId, setClubIdState] = useState<string | null>(null);
 
   const apply = useCallback(async (nextToken: string, nextUser: AuthUser, preferred?: string | null) => {
-    const nextClub = pickClub(nextUser, preferred);
+    const nextClub = pickClubId(nextUser, preferred);
     await writeStored(TOKEN_KEY, nextToken);
     if (nextClub) await writeStored(CLUB_KEY, nextClub);
     else await removeStored(CLUB_KEY);
@@ -69,10 +101,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [apply]);
 
   const signIn = useCallback(
-    async (nextToken: string, nextUser: AuthUser) => {
-      await apply(nextToken, nextUser);
+    async (nextToken: string, nextUser: AuthUser, preferredClubId?: string | null) => {
+      await apply(nextToken, nextUser, preferredClubId ?? clubId);
     },
-    [apply],
+    [apply, clubId],
+  );
+
+  const refreshUser = useCallback(
+    async (preferredClubId?: string | null) => {
+      if (!token) return null;
+      const { user: next } = await api.me(token);
+      await apply(token, next, preferredClubId ?? clubId);
+      return next;
+    },
+    [token, clubId, apply],
   );
 
   const signOut = useCallback(async () => {
@@ -83,16 +125,41 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setClubIdState(null);
   }, []);
 
-  const setClubId = useCallback(async (next: string) => {
-    await writeStored(CLUB_KEY, next);
-    setClubIdState(next);
-  }, []);
+  const setClubId = useCallback(
+    async (next: string) => {
+      if (user && !accessibleClubIds(user).includes(next)) return;
+      await writeStored(CLUB_KEY, next);
+      setClubIdState(next);
+    },
+    [user],
+  );
 
-  const role = user?.memberships.find((membership) => membership.clubId === clubId)?.role ?? null;
+  const role = user ? roleForClub(user, clubId) : null;
+  const isManager = managesClub(role);
+  const isAdmin = Boolean(user?.isAdmin);
+  const clubOptions = useMemo(() => buildClubOptions(user), [user]);
+  const activeClub = useMemo(
+    () => clubOptions.find((item) => item.clubId === clubId) ?? null,
+    [clubOptions, clubId],
+  );
 
-  const value = useMemo(
-    () => ({ ready, token, user, clubId, role, signIn, signOut, setClubId }),
-    [ready, token, user, clubId, role, signIn, signOut, setClubId],
+  const value = useMemo<SessionValue>(
+    () => ({
+      ready,
+      token,
+      user,
+      clubId,
+      role,
+      isManager,
+      isAdmin,
+      clubOptions,
+      activeClub,
+      signIn,
+      refreshUser,
+      signOut,
+      setClubId,
+    }),
+    [ready, token, user, clubId, role, isManager, isAdmin, clubOptions, activeClub, signIn, refreshUser, signOut, setClubId],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

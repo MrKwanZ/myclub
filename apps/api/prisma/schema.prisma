@@ -79,6 +79,8 @@ model Player {
   expectedReturnDate DateTime? @db.Date
   leaveStart         DateTime? @db.Date
   leaveEnd           DateTime? @db.Date
+  /// active | injured — roster status before an on-leave period was scheduled
+  statusBeforeLeave  String?
   goals              Int          @default(0)
   assists            Int          @default(0)
   yellowCards        Int          @default(0)

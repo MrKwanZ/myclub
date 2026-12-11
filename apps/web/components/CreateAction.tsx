@@ -26,10 +26,10 @@ export function CreateAction({
       <Tooltip delay={0}>
         <Button
           aria-label={tooltip}
-          className="create-fab"
+          className="create-fab operational-action"
           isDisabled={isDisabled}
           isIconOnly
-          variant="secondary"
+          variant="primary"
           onPress={onPress}
         >
           <ActionIcon size={20} />
@@ -40,7 +40,7 @@ export function CreateAction({
   }
 
   return (
-    <Button isDisabled={isDisabled} variant="secondary" onPress={onPress}>
+    <Button className="operational-action" isDisabled={isDisabled} variant="primary" onPress={onPress}>
       <Plus size={16} />
       {label}
     </Button>

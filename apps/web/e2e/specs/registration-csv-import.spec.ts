@@ -47,6 +47,37 @@ test.describe("Registration CSV import", () => {
     await expect(page.getByText("Skip FC")).toBeVisible();
   });
 
+  test("club surface stays within viewport after enabling imports and returning from preview", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/register");
+    await page.getByLabel("Your name").fill("Casey Manager");
+    await page.getByLabel("Email").fill(uniqueEmail("csv-overflow"));
+    await page.getByLabel("Password").fill("Password123!");
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+
+    await page.getByLabel("Club name").fill("Overflow FC");
+    await page.getByText("I have a club roster", { exact: true }).click();
+    await page.getByText("I have a club financial table", { exact: true }).click();
+    await page.getByText("I have a club event schedule", { exact: true }).click();
+    await page.getByTestId("register-roster-csv-input").setInputFiles(csvFile("roster-import.csv", rosterCsv));
+    await page.getByTestId("register-finance-csv-input").setInputFiles(csvFile("finance-import.csv", financeCsv));
+    await page.getByTestId("register-events-csv-input").setInputFiles(csvFile("events-import.csv", eventsCsv));
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(page.getByText("Below is the data read from your file. Check if the data is correct.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(page.getByLabel("Club name")).toBeVisible();
+
+    const surface = page.locator(".register-surface");
+    const surfaceBox = await surface.boundingBox();
+    const viewport = page.viewportSize();
+    expect(surfaceBox && viewport && surfaceBox.width <= viewport.width).toBe(true);
+    const horizontalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    );
+    expect(horizontalOverflow).toBe(false);
+  });
+
   test("imports roster, finance, and events only after create club", async ({ page }) => {
     const importCalls: string[] = [];
     page.on("request", (request) => {

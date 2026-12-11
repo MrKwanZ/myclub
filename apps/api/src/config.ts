@@ -2,6 +2,18 @@ import "./env";
 
 const DEV_FALLBACK_JWT = "dev-only-change-me";
 
+/** Extra browser origins for local monorepo dev (web + Expo web). Not used in production. */
+export const LOCAL_DEV_CORS_ORIGINS = [
+  "http://localhost:3000",
+  "http://localhost:8081",
+  "http://127.0.0.1:3000",
+  "http://127.0.0.1:8081",
+] as const;
+
+function uniqueOrigins(origins: string[]): string[] {
+  return [...new Set(origins)];
+}
+
 /** Comma-separated allowlist for production; unset in dev allows any origin. */
 export function resolveCorsOrigins(): string | string[] {
   const raw = process.env.CORS_ORIGINS?.trim();
@@ -10,7 +22,12 @@ export function resolveCorsOrigins(): string | string[] {
       .split(",")
       .map((part) => part.trim())
       .filter(Boolean);
-    if (origins.length > 0) return origins;
+    if (origins.length > 0) {
+      if (process.env.NODE_ENV === "production") {
+        return origins;
+      }
+      return uniqueOrigins([...origins, ...LOCAL_DEV_CORS_ORIGINS]);
+    }
   }
   if (process.env.NODE_ENV === "production") {
     throw new Error("CORS_ORIGINS must list at least one origin when NODE_ENV=production.");

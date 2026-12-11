@@ -88,6 +88,7 @@ export function playerJson(player: {
   expectedReturnDate: Date | null;
   leaveStart: Date | null;
   leaveEnd: Date | null;
+  statusBeforeLeave: string | null;
   userId: string | null;
   user?: { email: string } | null;
 }) {
@@ -110,6 +111,7 @@ export function playerJson(player: {
     expectedReturnDate: player.expectedReturnDate ? isoFromDb(player.expectedReturnDate) : null,
     leaveStart: player.leaveStart ? isoFromDb(player.leaveStart) : null,
     leaveEnd: player.leaveEnd ? isoFromDb(player.leaveEnd) : null,
+    statusBeforeLeave: player.statusBeforeLeave,
     userId: player.userId,
     accountEmail: player.user?.email ?? null,
   };

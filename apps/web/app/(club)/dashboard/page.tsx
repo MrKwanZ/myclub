@@ -14,6 +14,7 @@ import {
   formatUsdInteger,
   injuryUpdateLabel,
   managesClub,
+  effectivePlayerStatus,
   monthlyBalances,
   playerStatusLabel,
   queryFinanceRows,
@@ -30,18 +31,11 @@ import {
 import { Megaphone } from "lucide-react";
 import { Card, Chip, Link, Table } from "@heroui/react";
 import {
-  ArcElement,
-  BarElement,
-  CategoryScale,
-  Chart as ChartJS,
-  Legend,
-  LinearScale,
-  Tooltip,
-} from "chart.js";
+  IncomeExpenseBarChart,
+  MonthlyBalanceBarChart,
+  YearResultsPieChart,
+} from "@/components/charts/BarCharts";
 import { useEffect, useMemo, useState } from "react";
-import { Bar, Doughnut } from "react-chartjs-2";
-
-ChartJS.register(ArcElement, BarElement, CategoryScale, LinearScale, Tooltip, Legend);
 
 function statusColor(status: string): "success" | "warning" | "danger" {
   if (status === "injured") return "warning";
@@ -117,9 +111,13 @@ export default function DashboardPage() {
     () => queryFinanceRows(recentTransactions(transactions, 5), dashboardFinanceFilters, transactionSort),
     [transactions, transactionSort],
   );
+  const rosterPlayers = useMemo(
+    () => players.map((player) => ({ ...player, status: effectivePlayerStatus(player) })),
+    [players],
+  );
   const orderedPlayers = useMemo(
-    () => queryRosterRows(players, dashboardRosterFilters, playerSort),
-    [players, playerSort],
+    () => queryRosterRows(rosterPlayers, dashboardRosterFilters, playerSort),
+    [rosterPlayers, playerSort],
   );
 
   return (
@@ -190,25 +188,7 @@ export default function DashboardPage() {
                 <p className="muted">No transactions yet.</p>
               ) : (
                 <div className="dash-bar-chart" data-testid="monthly-balance-chart">
-                  <Bar
-                    data={{
-                      labels: monthlyBalanceRows.map((row) => row.label),
-                      datasets: [
-                        {
-                          label: "Balance",
-                          data: monthlyBalanceRows.map((row) => row.balance),
-                          backgroundColor: "#1aae39",
-                          borderRadius: 6,
-                        },
-                      ],
-                    }}
-                    options={{
-                      maintainAspectRatio: false,
-                      plugins: {
-                        legend: { display: false },
-                      },
-                    }}
-                  />
+                  <MonthlyBalanceBarChart data={monthlyBalanceRows} />
                 </div>
               )}
             </Card.Content>
@@ -490,27 +470,7 @@ function YearResultsChart({
     return <p className="muted">No results this year.</p>;
   return (
     <div className="dash-chart" data-testid="year-results-chart">
-      <Doughnut
-        data={{
-          labels: ["Wins", "Draws", "Losses"],
-          datasets: [
-            {
-              data: [wins, draws, losses],
-              backgroundColor: ["#1aae39", "#8a8a8a", "#d31515"],
-              borderWidth: 0,
-            },
-          ],
-        }}
-        options={{
-          maintainAspectRatio: false,
-          plugins: {
-            legend: {
-              position: "bottom",
-              align: "center",
-            },
-          },
-        }}
-      />
+      <YearResultsPieChart wins={wins} draws={draws} losses={losses} />
     </div>
   );
 }

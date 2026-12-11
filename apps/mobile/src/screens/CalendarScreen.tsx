@@ -1,24 +1,50 @@
-import { localISODate, monthBounds, monthGrid, monthTitle, shiftMonth, type ClubEvent } from "@myclub/shared";
+import {
+  eventSummary,
+  localISODate,
+  monthBounds,
+  monthGrid,
+  monthTitle,
+  shiftMonth,
+  type ClubEvent,
+} from "@myclub/shared";
+import { ChevronLeft, ChevronRight } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ApiError, api } from "../api";
+import { LineupPreviewModal } from "../components/LineupPitch";
 import { useSession } from "../session";
-import { colors } from "../theme";
-import { Button } from "../ui";
-import { EventCard } from "./UpcomingScreen";
+import { useTheme } from "../theme";
+import { Banner, Button, EmptyState } from "../ui";
+import { EventCard, type PlayerReply } from "./UpcomingScreen";
 
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-export function CalendarScreen() {
+export function CalendarScreen({ initialDate }: { initialDate?: string }) {
   const session = useSession();
+  const { colors } = useTheme();
   const now = new Date();
   const [today] = useState(localISODate(now));
-  const [cursor, setCursor] = useState({ year: now.getFullYear(), monthIndex: now.getMonth() });
-  const [selected, setSelected] = useState(localISODate(now));
+  const [cursor, setCursor] = useState(() => {
+    if (initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate)) {
+      const [y, m] = initialDate.split("-").map(Number);
+      return { year: y, monthIndex: m - 1 };
+    }
+    return { year: now.getFullYear(), monthIndex: now.getMonth() };
+  });
+  const [selected, setSelected] = useState(initialDate ?? localISODate(now));
   const [events, setEvents] = useState<ClubEvent[]>([]);
   const [playerLinked, setPlayerLinked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [previewEvent, setPreviewEvent] = useState<ClubEvent | null>(null);
+
+  useEffect(() => {
+    if (initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate)) {
+      const [y, m] = initialDate.split("-").map(Number);
+      setCursor({ year: y, monthIndex: m - 1 });
+      setSelected(initialDate);
+    }
+  }, [initialDate]);
 
   useEffect(() => {
     if (!session.token || !session.clubId) return;
@@ -47,7 +73,7 @@ export function CalendarScreen() {
     setSelected(monthBounds(next.year, next.monthIndex).from);
   }
 
-  async function reply(eventId: string, status: "present" | "absent") {
+  async function reply(eventId: string, status: PlayerReply) {
     if (!session.token || !session.clubId) return;
     setPendingId(eventId);
     setError(null);
@@ -84,18 +110,32 @@ export function CalendarScreen() {
   const canReply = session.role === "player" && playerLinked;
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Calendar</Text>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.canvasSoft }} contentContainerStyle={styles.content}>
+      <Text style={[styles.title, { color: colors.ink }]}>Calendar</Text>
+      {error ? <Banner text={error} /> : null}
       <View style={styles.spread}>
-        <Text style={styles.month}>{monthTitle(cursor.year, cursor.monthIndex)}</Text>
+        <Text style={[styles.month, { color: colors.ink }]}>{monthTitle(cursor.year, cursor.monthIndex)}</Text>
         <View style={styles.row}>
-          <Button label="Prev" kind="utility" onPress={() => move(-1)} />
-          <Button label="Next" kind="utility" onPress={() => move(1)} />
+          <Button
+            label="Prev"
+            kind="utility"
+            compact
+            icon={<ChevronLeft size={15} color={colors.ink} />}
+            onPress={() => move(-1)}
+          />
+          <Button
+            label="Next"
+            kind="utility"
+            compact
+            icon={<ChevronRight size={15} color={colors.ink} />}
+            onPress={() => move(1)}
+          />
         </View>
       </View>
+
       <View style={styles.week}>
         {weekdays.map((day) => (
-          <Text key={day} style={styles.weekday}>
+          <Text key={day} style={[styles.weekday, { color: colors.inkMuted }]}>
             {day}
           </Text>
         ))}
@@ -111,51 +151,73 @@ export function CalendarScreen() {
                 key={iso}
                 accessibilityRole="button"
                 onPress={() => setSelected(iso)}
-                style={[styles.cell, styles.day, active ? styles.selected : null]}
+                style={[
+                  styles.cell,
+                  styles.day,
+                  {
+                    backgroundColor: active ? colors.primarySoft : colors.card,
+                    borderColor: active ? colors.primary : colors.hairline,
+                  },
+                ]}
               >
-                <Text style={[styles.num, iso === today ? styles.today : null]}>{Number(iso.slice(-2))}</Text>
-                {count > 0 ? <Text style={styles.count}>{count}</Text> : null}
+                <Text
+                  style={[
+                    styles.num,
+                    { color: iso === today ? colors.primary : colors.ink },
+                  ]}
+                >
+                  {Number(iso.slice(-2))}
+                </Text>
+                {count > 0 ? <Text style={[styles.count, { color: colors.teal }]}>{count}</Text> : null}
               </Pressable>
             );
           })}
         </View>
       ))}
-      <Text style={styles.section}>{selected}</Text>
-      {dayEvents.length === 0 ? <Text style={styles.muted}>Nothing on this day.</Text> : null}
-      {dayEvents.map((event) => (
-        <EventCard
-          key={event.id}
-          event={event}
-          canReply={canReply}
-          pending={pendingId === event.id}
-          onReply={(status) => reply(event.id, status)}
-        />
-      ))}
+
+      <Text style={[styles.section, { color: colors.ink }]}>{selected}</Text>
+      {dayEvents.length === 0 ? (
+        <EmptyState title="Nothing on this day" subtitle="Select another day on the calendar." />
+      ) : (
+        dayEvents.map((event) => (
+          <EventCard
+            key={event.id}
+            event={event}
+            canReply={canReply}
+            pending={pendingId === event.id}
+            onReply={(status) => void reply(event.id, status)}
+            onPreviewLineup={event.lineup ? () => setPreviewEvent(event) : undefined}
+          />
+        ))
+      )}
+
+      <LineupPreviewModal
+        visible={Boolean(previewEvent)}
+        title={previewEvent ? `Lineup · ${previewEvent.name || eventSummary(previewEvent)}` : "Matchday Lineup"}
+        lineup={previewEvent?.lineup}
+        onClose={() => setPreviewEvent(null)}
+      />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, gap: 12, paddingBottom: 32 },
-  title: { fontSize: 32, fontWeight: "700", letterSpacing: -0.6, color: colors.ink },
-  month: { fontSize: 20, fontWeight: "700", color: colors.ink },
-  muted: { color: colors.inkMuted, fontSize: 15 },
-  section: { fontSize: 18, fontWeight: "700", marginTop: 8, color: colors.ink },
+  content: { padding: 16, gap: 12, paddingBottom: 36 },
+  title: { fontSize: 32, fontWeight: "700", letterSpacing: -0.96 },
+  month: { fontSize: 18, fontWeight: "700" },
+  section: { fontSize: 17, fontWeight: "700", marginTop: 6 },
   spread: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
   row: { flexDirection: "row", gap: 8 },
   week: { flexDirection: "row" },
   weekRow: { flexDirection: "row", gap: 4 },
-  weekday: { flex: 1, textAlign: "center", fontSize: 12, fontWeight: "600", color: colors.inkMuted },
-  cell: { flex: 1, minHeight: 52 },
+  weekday: { flex: 1, textAlign: "center", fontSize: 12, fontWeight: "600" },
+  cell: { flex: 1, minHeight: 50 },
   day: {
-    backgroundColor: colors.canvas,
     borderWidth: 1,
-    borderColor: colors.hairline,
     borderRadius: 10,
     padding: 4,
+    justifyContent: "space-between",
   },
-  selected: { borderColor: colors.primary },
-  num: { fontSize: 13, fontWeight: "600", color: colors.ink },
-  today: { color: colors.primary },
-  count: { fontSize: 11, color: colors.teal, fontWeight: "600" },
+  num: { fontSize: 13, fontWeight: "600" },
+  count: { fontSize: 11, fontWeight: "700" },
 });

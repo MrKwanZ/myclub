@@ -247,7 +247,7 @@ export default function LineupPage() {
       <div className="lineup-layout">
         <aside className="lineup-sidebar">
           <div className="lineup-section">
-            <Label className="lineup-section-label">Player</Label>
+            <h2 className="lineup-section-label">Player</h2>
             {loading ? (
               <ListBoxSkeleton rows={5} />
             ) : (
@@ -289,7 +289,7 @@ export default function LineupPage() {
           </div>
 
           <div className="lineup-section">
-            <Label className="lineup-section-label">Jersey</Label>
+            <h2 className="lineup-section-label">Jersey</h2>
             {jerseys.length === 0 ? (
               <p className="muted lineup-jersey-empty">
                 No jerseys uploaded yet. Upload jerseys in <Link href="/account">Account</Link>.

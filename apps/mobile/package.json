@@ -6,23 +6,48 @@
   "scripts": {
     "start": "expo start",
     "web": "expo start --web --port 8081",
+    "test": "jest",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.15",
     "@myclub/shared": "*",
+    "@react-navigation/bottom-tabs": "^7.22.1",
+    "@react-navigation/native": "^7.5.3",
+    "@react-navigation/native-stack": "^7.21.2",
     "expo": "~58.0.21",
     "expo-constants": "~58.0.14",
+    "expo-document-picker": "~58.0.5",
+    "expo-file-system": "~58.0.14",
+    "expo-image-picker": "~58.0.10",
     "expo-secure-store": "~58.0.2",
+    "expo-sharing": "~58.0.23",
     "expo-status-bar": "~58.0.4",
+    "heroui-native": "^1.1.2",
+    "lucide-react-native": "^1.89.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-native": "0.88.1",
+    "react-native-gesture-handler": "~3.3.0",
+    "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.10.1",
-    "react-native-web": "~0.21.4"
+    "react-native-screens": "~4.30.1",
+    "react-native-svg": "^15.16.0",
+    "react-native-view-shot": "^6.1.1",
+    "react-native-web": "~0.21.4",
+    "react-native-worklets": "0.13.0",
+    "tailwind-merge": "^3.7.3",
+    "tailwind-variants": "^4.0.2",
+    "tailwindcss": "^4.3.4",
+    "uniwind": "^1.14.1"
   },
   "devDependencies": {
+    "@testing-library/react-native": "^14.1.1",
+    "@types/jest": "^30.0.0",
     "@types/react": "^19.2.2",
+    "jest": "^30.5.2",
+    "jest-expo": "~58.0.15",
+    "react-test-renderer": "^19.3.1",
     "typescript": "^5.9.3"
   }
 }

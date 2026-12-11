@@ -40,11 +40,26 @@ describe("config", () => {
   it("resolveCorsOrigins parses comma-separated list", () => {
     const snap = snapshotEnv();
     try {
+      process.env.NODE_ENV = "production";
       process.env.CORS_ORIGINS = "https://app.example.com, https://www.example.com";
       assert.deepEqual(resolveCorsOrigins(), [
         "https://app.example.com",
         "https://www.example.com",
       ]);
+    } finally {
+      restoreEnv(snap);
+    }
+  });
+
+  it("resolveCorsOrigins merges local Expo web origins in non-production", () => {
+    const snap = snapshotEnv();
+    try {
+      process.env.NODE_ENV = "development";
+      process.env.CORS_ORIGINS = "http://localhost:3000";
+      const origins = resolveCorsOrigins();
+      assert.ok(Array.isArray(origins));
+      assert.ok(origins.includes("http://localhost:3000"));
+      assert.ok(origins.includes("http://localhost:8081"));
     } finally {
       restoreEnv(snap);
     }

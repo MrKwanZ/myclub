@@ -7,6 +7,7 @@ import { jerseyDataUrlSchema, type MatchLineup } from "./lineup";
 
 export * from "./dates";
 export * from "./display";
+export * from "./playerLeaveStatus";
 export * from "./labels";
 export * from "./lineup";
 export * from "./tableQuery";
@@ -587,6 +588,8 @@ export interface Player {
   expectedReturnDate: string | null;
   leaveStart: string | null;
   leaveEnd: string | null;
+  /** Status stored when a future or active leave period was set (`active` or `injured`). */
+  statusBeforeLeave?: string | null;
   userId: string | null;
   accountEmail: string | null;
   /** Last five past sessions, oldest first. Present/Late is "S"; anything else is "A". */

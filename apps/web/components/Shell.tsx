@@ -1,6 +1,7 @@
 "use client";
 
 import { ChoiceMenu } from "@/components/ChoiceMenu";
+import { NotificationCentre } from "@/components/NotificationCentre";
 import { ShellSkeleton } from "@/components/PageSkeletons";
 import { PlayerStatusMenu } from "@/components/PlayerStatusMenu";
 import { api } from "@/lib/api";
@@ -49,6 +50,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [signOutHovered, setSignOutHovered] = useState(false);
   const [adminLogoUrl, setAdminLogoUrl] = useState("");
   const [navOpen, setNavOpen] = useState(false);
+  const [barScrolled, setBarScrolled] = useState(false);
 
   async function onSignOut() {
     if (signingOut) return;
@@ -107,6 +109,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
     setNavOpen(false);
   }, [pathname, session.clubId]);
 
+  useEffect(() => {
+    if (!compact) {
+      setBarScrolled(false);
+      return;
+    }
+    const onScroll = () => setBarScrolled(window.scrollY > 0);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [compact, pathname]);
+
   if (session.status !== "in" || compact === null) {
     return <ShellSkeleton />;
   }
@@ -159,8 +172,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
     </div>
   ) : null;
 
+  const drawerNavClass = compact ? " nav--drawer" : "";
+
   const featureNav = (
-    <nav className="nav" aria-label="Club">
+    <nav className={`nav${drawerNavClass}`} aria-label="Club">
       {session.role
         ? links.map((link) => {
             const NavIcon = "icon" in link ? link.icon : null;
@@ -180,46 +195,62 @@ export function Shell({ children }: { children: React.ReactNode }) {
     </nav>
   );
 
+  const accountProfileLink =
+    manages && session.user ? (
+      <Button
+        className={pathname === "/account" ? "account-link nav-current" : "account-link"}
+        data-testid="account-link"
+        variant="ghost"
+        onPress={() => go("/account")}
+      >
+        <Avatar size="sm">
+          {session.user.avatarUrl ? <Avatar.Image alt="" src={session.user.avatarUrl} /> : null}
+          <Avatar.Fallback>{userInitials(session.user.name)}</Avatar.Fallback>
+        </Avatar>
+        <span className="account-link-copy">
+          <Label>{session.user.name}</Label>
+          <Description>{roleLabel(session.role ?? "")}</Description>
+        </span>
+      </Button>
+    ) : null;
+
+  const adminPanelLink = session.isAdmin ? (
+    <Button
+      className={pathname === "/admin" ? "nav-current" : undefined}
+      data-testid="admin-panel-link"
+      variant="ghost"
+      onPress={() => go("/admin")}
+    >
+      <Shield size={16} />
+      Admin Panel
+    </Button>
+  ) : null;
+
+  const signOutButton = (
+    <Button
+      className="sign-out"
+      variant={signOutHovered ? "danger-soft" : "ghost"}
+      onMouseEnter={() => setSignOutHovered(true)}
+      onMouseLeave={() => setSignOutHovered(false)}
+      onPress={() => void onSignOut()}
+    >
+      <LogOut size={16} />
+      {signingOut ? "Signing out…" : "Sign Out"}
+    </Button>
+  );
+
   const accountNav = (
     <nav className="nav" aria-label="Account">
-      {manages && session.user ? (
-        <Button
-          className={pathname === "/account" ? "account-link nav-current" : "account-link"}
-          data-testid="account-link"
-          variant="ghost"
-          onPress={() => go("/account")}
-        >
-          <Avatar size="sm">
-            {session.user.avatarUrl ? <Avatar.Image alt="" src={session.user.avatarUrl} /> : null}
-            <Avatar.Fallback>{userInitials(session.user.name)}</Avatar.Fallback>
-          </Avatar>
-          <span className="account-link-copy">
-            <Label>{session.user.name}</Label>
-            <Description>{roleLabel(session.role ?? "")}</Description>
-          </span>
-        </Button>
-      ) : null}
-      {session.isAdmin ? (
-        <Button
-          className={pathname === "/admin" ? "nav-current" : undefined}
-          data-testid="admin-panel-link"
-          variant="ghost"
-          onPress={() => go("/admin")}
-        >
-          <Shield size={16} />
-          Admin Panel
-        </Button>
-      ) : null}
-      <Button
-        className="sign-out"
-        variant={signOutHovered ? "danger-soft" : "ghost"}
-        onMouseEnter={() => setSignOutHovered(true)}
-        onMouseLeave={() => setSignOutHovered(false)}
-        onPress={() => void onSignOut()}
-      >
-        <LogOut size={16} />
-        {signingOut ? "Signing out…" : "Sign Out"}
-      </Button>
+      {accountProfileLink}
+      {adminPanelLink}
+      {signOutButton}
+    </nav>
+  );
+
+  const drawerAccountNav = (
+    <nav className="nav nav--drawer" aria-label="Account">
+      {adminPanelLink}
+      {signOutButton}
     </nav>
   );
 
@@ -227,17 +258,28 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <CompactLayoutProvider compact={compact}>
       <div className="shell" data-compact={compact ? "true" : "false"}>
         {compact ? (
-          <header className="mobile-bar">
-            {logo}
-            <Button
-              aria-label="Open menu"
-              data-testid="nav-menu"
-              isIconOnly
-              variant="outline"
-              onPress={() => setNavOpen(true)}
-            >
-              <Menu size={18} />
-            </Button>
+          <header className="mobile-bar" data-scrolled={barScrolled ? "true" : "false"} data-testid="mobile-bar">
+            <div className="mobile-bar-start">
+              <Button
+                aria-label="Open menu"
+                data-testid="nav-menu"
+                isIconOnly
+                variant="ghost"
+                onPress={() => setNavOpen(true)}
+              >
+                <Menu size={18} />
+              </Button>
+              <Typography
+                className="mobile-bar-greeting"
+                data-testid="mobile-greeting"
+                title={dashboardGreeting(session.user?.name ?? "")}
+                truncate
+                type="h2"
+              >
+                {dashboardGreeting(session.user?.name ?? "")}
+              </Typography>
+            </div>
+            <NotificationCentre />
           </header>
         ) : (
           <aside className="sidebar">
@@ -250,19 +292,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
         )}
         {compact ? (
           <Drawer.Backdrop isOpen={navOpen} onOpenChange={setNavOpen}>
-            <Drawer.Content placement="right">
+            <Drawer.Content placement="left">
               <Drawer.Dialog aria-label="Navigation" className="nav-drawer">
                 <Drawer.CloseTrigger aria-label="Close menu" />
-                <Drawer.Header>
-                  <Typography data-testid="drawer-greeting" type="body">
-                    {dashboardGreeting(session.user?.name ?? "")}
-                  </Typography>
-                </Drawer.Header>
                 <Drawer.Body className="nav-drawer-body">
+                  <div className="nav-drawer-brand">{logo}</div>
+                  {accountProfileLink}
                   {clubSwitcher}
                   {featureNav}
                   <div className="spacer" />
-                  {accountNav}
+                  {drawerAccountNav}
                 </Drawer.Body>
               </Drawer.Dialog>
             </Drawer.Content>

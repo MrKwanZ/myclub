@@ -20,9 +20,9 @@ export class ShellPage {
     const menu = this.page.getByTestId("nav-menu");
     if (await menu.isVisible()) {
       await this.openMenu();
-      await expect(this.page.getByTestId("drawer-greeting")).toHaveText(name);
+      await expect(this.page.getByTestId("mobile-greeting")).toHaveText(name);
       await this.page.getByRole("button", { name: "Close menu" }).click();
-      await expect(this.page.getByTestId("drawer-greeting")).toBeHidden();
+      await expect(this.page.getByTestId("mobile-greeting")).toBeVisible();
       return;
     }
     await expect(this.page.getByRole("heading", { name })).toBeVisible();

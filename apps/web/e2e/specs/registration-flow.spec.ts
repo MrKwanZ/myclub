@@ -32,8 +32,15 @@ test.describe("Registration flow", () => {
     await expect(jerseyButton).toBeVisible();
     const logoBox = await logoButton.boundingBox();
     const jerseyBox = await jerseyButton.boundingBox();
-    expect(logoBox && jerseyBox && jerseyBox.x > logoBox.x).toBe(true);
-    expect(logoBox && jerseyBox && Math.abs(logoBox.y - jerseyBox.y) < 12).toBe(true);
+    const viewport = page.viewportSize();
+    expect(logoBox && jerseyBox).toBeTruthy();
+    const clubFieldsSideBySide = Boolean(viewport && viewport.width >= 720);
+    if (clubFieldsSideBySide) {
+      expect(jerseyBox!.x > logoBox!.x).toBe(true);
+      expect(Math.abs(logoBox!.y - jerseyBox!.y) < 12).toBe(true);
+    } else {
+      expect(jerseyBox!.y > logoBox!.y).toBe(true);
+    }
     await expect(crumb("Personal")).not.toHaveAttribute("aria-disabled", "true");
     await expect(crumb("Confirm")).toHaveAttribute("aria-disabled", "true");
 

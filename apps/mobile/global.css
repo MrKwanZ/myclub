@@ -1,0 +1,31 @@
+@import "tailwindcss";
+@import "uniwind";
+
+@import "heroui-native/styles";
+
+/* Match the web app's light and dark palette so Native components share the same accent. */
+@layer theme {
+  @variant light {
+    --accent: #0075de;
+    --accent-foreground: #ffffff;
+    --success: #1aae39;
+    --success-foreground: #ffffff;
+    --warning: #d97706;
+    --danger: #d93025;
+    --background: #f6f5f4;
+    --surface: #ffffff;
+    --foreground: #111111;
+  }
+
+  @variant dark {
+    --accent: #3b9eff;
+    --accent-foreground: #ffffff;
+    --success: #32d156;
+    --success-foreground: #0b0b0d;
+    --warning: #fbbf24;
+    --danger: #f87171;
+    --background: #0b0b0d;
+    --surface: #1c1c20;
+    --foreground: #f4f4f6;
+  }
+}

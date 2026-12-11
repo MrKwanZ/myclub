@@ -8,7 +8,15 @@ import { api } from "@/lib/api";
 import { validateWithSchema } from "@/lib/fieldValidation";
 import { notifyDanger, notifyDeleted, notifySaved, notifyZod } from "@/lib/notify";
 import { useSession } from "@/lib/session";
-import { canonicalPosition, formatDayMonth, managesClub, playerAccountSchema, playerStatusLabel, type PlayerDetail } from "@myclub/shared";
+import {
+  canonicalPosition,
+  effectivePlayerStatus,
+  formatDayMonth,
+  managesClub,
+  playerAccountSchema,
+  playerStatusLabel,
+  type PlayerDetail,
+} from "@myclub/shared";
 import { ArrowLeft, EllipsisVertical, Pencil, Trash2 } from "lucide-react";
 import {
   Button,
@@ -151,6 +159,7 @@ export default function PlayerDetailPage() {
   }
 
   const position = player ? canonicalPosition(player.position) : "";
+  const displayStatus = player ? effectivePlayerStatus(player) : null;
   const isGoalkeeper = position === "Goalkeeper";
 
   return (
@@ -200,8 +209,8 @@ export default function PlayerDetailPage() {
             <Card.Header>
               <div className="player-header-row">
                 <h1>{player.name}</h1>
-                <Chip color={statusColor(player.status)} size="sm" variant="soft">
-                  {playerStatusLabel(player.status)}
+                <Chip color={statusColor(displayStatus ?? player.status)} size="sm" variant="soft">
+                  {playerStatusLabel(displayStatus ?? player.status)}
                 </Chip>
               </div>
               <h2 className="muted">{position || "No position"}</h2>
@@ -243,13 +252,13 @@ export default function PlayerDetailPage() {
                     <InfoItem label="Save percentage" value={`${player.savePercentage}%`} />
                   </>
                 ) : null}
-                {player.status === "injured" ? (
+                {displayStatus === "injured" ? (
                   <InfoItem
                     label="Expected return date"
                     value={player.expectedReturnDate ? formatDayMonth(player.expectedReturnDate) : "–"}
                   />
                 ) : null}
-                {player.status === "left" ? (
+                {displayStatus === "left" ? (
                   <>
                     <InfoItem label="Leave from" value={player.leaveStart ? formatDayMonth(player.leaveStart) : "–"} />
                     <InfoItem label="Leave until" value={player.leaveEnd ? formatDayMonth(player.leaveEnd) : "–"} />

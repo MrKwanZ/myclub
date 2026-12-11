@@ -1,6 +1,8 @@
 import {
   eventHasStarted,
   injuryStatusMessage,
+  isPlayerOnLeave,
+  leavePersistenceFields,
   leaveStatusMessage,
   type playerAccountSchema,
   type playerPatchSchema,
@@ -126,6 +128,22 @@ export class PlayersService {
   async createPlayer(clubId: string, body: PlayerWrite) {
     const injured = body.status === "injured";
     const onLeave = body.status === "left";
+    const leaveStartIso = onLeave && body.leaveStart ? body.leaveStart : null;
+    const leaveEndIso = onLeave && body.leaveEnd ? body.leaveEnd : null;
+    const leavePatch =
+      onLeave && leaveStartIso && leaveEndIso
+        ? leavePersistenceFields(
+            {
+              status: "active",
+              injuryArea: injured ? body.injuryArea : "",
+              expectedReturnDate: injured && body.expectedReturnDate ? body.expectedReturnDate : null,
+              leaveStart: leaveStartIso,
+              leaveEnd: leaveEndIso,
+            },
+            leaveStartIso,
+            leaveEndIso,
+          )
+        : null;
     const player = await this.prisma.player.create({
       data: {
         clubId,
@@ -142,14 +160,29 @@ export class PlayersService {
         saves: body.saves,
         comments: body.comments,
         performanceGoals: body.performanceGoals,
-        injuryArea: injured ? body.injuryArea : "",
-        expectedReturnDate:
-          injured && body.expectedReturnDate ? utcDate(body.expectedReturnDate) : null,
-        leaveStart: onLeave && body.leaveStart ? utcDate(body.leaveStart) : null,
-        leaveEnd: onLeave && body.leaveEnd ? utcDate(body.leaveEnd) : null,
+        injuryArea: onLeave ? (leavePatch?.injuryArea ?? "") : injured ? body.injuryArea : "",
+        expectedReturnDate: onLeave
+          ? leavePatch?.expectedReturnDate
+            ? utcDate(leavePatch.expectedReturnDate)
+            : null
+          : injured && body.expectedReturnDate
+            ? utcDate(body.expectedReturnDate)
+            : null,
+        leaveStart: leaveStartIso ? utcDate(leaveStartIso) : null,
+        leaveEnd: leaveEndIso ? utcDate(leaveEndIso) : null,
+        statusBeforeLeave: onLeave ? (leavePatch?.statusBeforeLeave ?? "active") : null,
       },
     });
-    if (player.status !== "left") await syncPlayerAttendance(player.id, clubId, this.prisma);
+    const onLeaveNow = isPlayerOnLeave({
+      status: player.status,
+      statusBeforeLeave: player.statusBeforeLeave,
+      injuryArea: player.injuryArea,
+      expectedReturnDate: player.expectedReturnDate ? isoFromDb(player.expectedReturnDate) : null,
+      leaveStart: player.leaveStart ? isoFromDb(player.leaveStart) : null,
+      leaveEnd: player.leaveEnd ? isoFromDb(player.leaveEnd) : null,
+    });
+    if (!onLeaveNow) await syncPlayerAttendance(player.id, clubId, this.prisma);
+    else await dropFutureUnanswered(player.id, this.prisma);
     return { player: await playerDto(this.prisma, player.id) };
   }
 
@@ -162,16 +195,6 @@ export class PlayersService {
     const status = body.status ?? existing.status;
     const injured = status === "injured";
     const onLeave = status === "left";
-    const injuryArea = injured ? (body.injuryArea ?? existing.injuryArea).trim() : "";
-    if (injured && !injuryArea) throw new BadRequestException("Injury Area is required.");
-
-    const expectedReturnDate = !injured
-      ? null
-      : body.expectedReturnDate === undefined
-        ? existing.expectedReturnDate
-        : body.expectedReturnDate
-          ? utcDate(body.expectedReturnDate)
-          : null;
     const leaveStart = !onLeave
       ? null
       : body.leaveStart === undefined
@@ -186,6 +209,39 @@ export class PlayersService {
         : body.leaveEnd
           ? utcDate(body.leaveEnd)
           : null;
+    const leaveStartIso = leaveStart ? isoFromDb(leaveStart) : null;
+    const leaveEndIso = leaveEnd ? isoFromDb(leaveEnd) : null;
+
+    let injuryArea = "";
+    let expectedReturnDate: Date | null = null;
+    let statusBeforeLeave: string | null = null;
+
+    if (onLeave && leaveStartIso && leaveEndIso) {
+      const leavePatch = leavePersistenceFields(
+        {
+          status: existing.status,
+          statusBeforeLeave: existing.statusBeforeLeave,
+          injuryArea: existing.injuryArea,
+          expectedReturnDate: existing.expectedReturnDate ? isoFromDb(existing.expectedReturnDate) : null,
+          leaveStart: leaveStartIso,
+          leaveEnd: leaveEndIso,
+        },
+        leaveStartIso,
+        leaveEndIso,
+      );
+      injuryArea = leavePatch.injuryArea;
+      expectedReturnDate = leavePatch.expectedReturnDate ? utcDate(leavePatch.expectedReturnDate) : null;
+      statusBeforeLeave = leavePatch.statusBeforeLeave;
+    } else if (injured) {
+      injuryArea = (body.injuryArea ?? existing.injuryArea).trim();
+      if (!injuryArea) throw new BadRequestException("Injury Area is required.");
+      expectedReturnDate =
+        body.expectedReturnDate === undefined
+          ? existing.expectedReturnDate
+          : body.expectedReturnDate
+            ? utcDate(body.expectedReturnDate)
+            : null;
+    }
 
     const player = await this.prisma.player.update({
       where: { id: existing.id },
@@ -207,9 +263,18 @@ export class PlayersService {
         expectedReturnDate,
         leaveStart,
         leaveEnd,
+        statusBeforeLeave,
       },
     });
-    if (player.status === "left") await dropFutureUnanswered(player.id, this.prisma);
+    const onLeaveNow = isPlayerOnLeave({
+      status: player.status,
+      statusBeforeLeave: player.statusBeforeLeave,
+      injuryArea: player.injuryArea,
+      expectedReturnDate: player.expectedReturnDate ? isoFromDb(player.expectedReturnDate) : null,
+      leaveStart: player.leaveStart ? isoFromDb(player.leaveStart) : null,
+      leaveEnd: player.leaveEnd ? isoFromDb(player.leaveEnd) : null,
+    });
+    if (onLeaveNow) await dropFutureUnanswered(player.id, this.prisma);
     else await syncPlayerAttendance(player.id, clubId, this.prisma);
     return { player: await playerDto(this.prisma, player.id) };
   }
@@ -306,14 +371,27 @@ export class PlayersService {
     const leaveStart = body.leaveStart;
     const leaveEnd = body.leaveEnd;
     if (!leaveStart || !leaveEnd) throw new BadRequestException("Leave Period is required.");
+    const leavePatch = leavePersistenceFields(
+      {
+        status: existing.status,
+        statusBeforeLeave: existing.statusBeforeLeave,
+        injuryArea: existing.injuryArea,
+        expectedReturnDate: existing.expectedReturnDate ? isoFromDb(existing.expectedReturnDate) : null,
+        leaveStart,
+        leaveEnd,
+      },
+      leaveStart,
+      leaveEnd,
+    );
     const player = await this.prisma.player.update({
       where: { id: existing.id },
       data: {
         status: "left",
-        injuryArea: "",
-        expectedReturnDate: null,
+        injuryArea: leavePatch.injuryArea,
+        expectedReturnDate: leavePatch.expectedReturnDate ? utcDate(leavePatch.expectedReturnDate) : null,
         leaveStart: utcDate(leaveStart),
         leaveEnd: utcDate(leaveEnd),
+        statusBeforeLeave: leavePatch.statusBeforeLeave,
       },
     });
     await dropFutureUnanswered(player.id, this.prisma);

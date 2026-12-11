@@ -16,18 +16,18 @@ One account can belong to multiple clubs with different roles (such as managing 
 
 ### Manager
 
-Managers run club operations from the web app.
+Managers run club operations from the web app or the Expo mobile app.
 
-- **Club & Account.** Register a new club via a guided flow (`/register`) with optional CSV bulk imports for roster, finances, and events. Manage personal profile, password, light/dark theme, and club branding (logo, jerseys, attendance alert threshold) from `/account`.
+- **Club & Account.** Register a new club via a guided flow (`/register`) with optional CSV bulk imports for roster, finances, and events; the create-club surface and form fields stay full width on narrow viewports, intro copy no longer leaves a large gap above the form, and CSV import controls clip inside the surface instead of widening it. Manage personal profile, password, light/dark theme, and club branding (logo, jerseys, attendance alert threshold) from `/account`.
 - **CSV imports.** Managers can choose Import from the create menu on Roster, Calendar, and Finance. The page previews and validates the CSV, then saves only after confirmation and refreshes the displayed data.
 - **Duplicate roster imports.** If the name (ignoring case) and shirt number both match an existing player, the import asks before updating. Yes updates the supplied fields on the existing player and creates new rows in the same import. No returns to the preview without saving anything. Blank fields leave existing values unchanged.
-- **Roster.** Maintain the club player list with positions, shirt numbers, contact details, match stats, status (active, injured, or on leave), and recent attendance history, with sorting, filtering, and search.
+- **Roster.** Maintain the club player list with positions, shirt numbers, contact details, match stats, status (active, injured, or on leave), and recent attendance history, with sorting, filtering, and search. On-leave status appears only during the scheduled leave period; outside that window the roster shows the player’s prior status (including injured when an expected return date is still after leave ends).
 - **Player Information View.** Inspect a player's full profile (`/roster/[playerId]`), including attendance rate, goalkeeper save percentage, and private manager/player comments and performance goals, as well as account linking and edit/delete actions.
 - **Calendar.** Schedule training, matches, friendlies, and leisure events, record match opponents and scores (automatically deriving win, loss, or draw outcomes), and view attached matchday lineups.
 - **Lineup.** Build up to 11-player matchday squads on an interactive soccer pitch (`/lineup`) with position limits, draggable placement, club jersey styling, PNG export, and saving directly to upcoming matches or friendlies.
 - **Attendance.** Track and update player attendance per event (`unanswered`, `present`, `absent`, `maybe`, `late`) to calculate club and player attendance rates.
-- **Dashboard.** View a club-wide summary covering finances (balance, income/expense cards, monthly balance chart, recent transactions), fixtures and results (next match, latest result, yearly W/D/L chart), and player highlights, plus publish club announcements.
-- **Finance.** Record and manage income and expense transactions with balance summaries, a 12-month income vs. expense chart, sorting, filtering, and search.
+- **Dashboard.** View a club-wide summary covering finances (balance, income/expense cards, monthly balance chart, recent transactions), fixtures and results (next match, latest result, yearly W/D/L chart), and player highlights, plus publish club announcements. Finance and results charts use Recharts (SVG).
+- **Finance.** Record and manage income and expense transactions with balance summaries, a 12-month income vs. expense Recharts bar chart, sorting, filtering, and search.
 - **Inventory.** Track club equipment and kits (`/inventory`) by category and quantity with sorting, filtering, search, and create/edit/delete actions.
 
 ### Player
@@ -37,7 +37,17 @@ Players use the Expo mobile app or the web app.
 - **Dashboard.** View upcoming fixtures with RSVP actions (locked close to kickoff) and matchday lineups, recent match results, and personal club data (attendance rate, goals, assists, save percentage, and performance goals).
 - **Update Status.** Submit injury reports (affected area, expected return date, remarks) or leave requests (date range), which automatically notify managers.
 - **Calendar.** Browse club events by month and day and view saved lineups for matches and friendlies.
-- **Responsive Experience.** Adapts across desktop and mobile screens with a collapsible navigation drawer, bottom sheets, and layout-matched loading skeletons.
+- **Responsive Experience.** At ≤768px, a ghost menu button and greeting sit in the top bar with notifications on the opposite end; the bar stays transparent at the top of the page and eases to a white background with a bottom shadow while scrolling. The drawer shows the club logo, account card, and full-width nav links. Page content uses 16px side padding, create actions use green primary buttons (desktop too), and creation modals stay centered.
+
+### Expo Mobile App (`apps/mobile`)
+
+Full feature parity with the web application in an Expo Go-compatible React Native app powered by React Navigation:
+
+- **Role-Based Navigation & Club Switcher.** Automatically switches between Player tabs (Play, Calendar, Attendance, More) and Manager/Super Admin tabs (Dashboard, Roster, Calendar, Lineup, More), with header club switcher and Notification Centre badge/modal.
+- **Auth, Onboarding & Settings.** Includes Sign In, multi-step Register & Create Club wizard (with optional logo, jerseys, and CSV imports), Account Settings (profile, avatar upload, password change, persisted light/dark theme), Club Settings (branding, jerseys, attendance alert threshold), and Privacy Policy.
+- **Player Features.** Upcoming fixtures with 12-hour kickoff RSVP lock (`present`/`maybe`/`absent`), matchday lineup preview, recent results, personal stats & goals, injury/leave status reporting, calendar, and attendance history.
+- **Manager & Super Admin Features.** Manager dashboard (finance cards, monthly SVG balance chart, W/D/L doughnut chart, announcements), Roster & Player Detail (stats, comments/goals, account linking, CSV import with duplicate confirmation), Calendar & Matches (event CRUD, score recording, CSV import), Attendance Matrix, interactive SVG Lineup Builder (drag-and-drop + tap-to-place + PNG export), Finance (12-month SVG chart, CRUD, CSV import), Inventory CRUD, and Super Admin User/Club management.
+- **HeroUI Native.** Shared mobile controls in `src/ui.tsx` render [HeroUI Native](https://heroui.com/docs/native/getting-started/quick-start) components (buttons, cards, chips, text fields, search, tabs, alerts, avatars, dialogs, skeletons, and spinners) through Uniwind. Buttons that include an icon are icon-only, matching the web app’s compact layout, and keep the label as the accessibility name. Primary icon actions use the same green as web create actions. Dialogs are centered with 16px padding, the same treatment as the web app at a narrow width. The bottom tab bar is unchanged. `global.css` aligns HeroUI’s accent, success, warning, and danger colors with the web palette, and the in-app light/dark toggle drives Uniwind.
 
 ## Repository
 
@@ -47,8 +57,8 @@ npm workspaces. Shared request shapes live in `packages/shared`.
 | --- | --- |
 | `apps/api` | NestJS (`@nestjs/platform-express`) API, Prisma, PostgreSQL |
 | `apps/web` | Next.js app for managers and players. Interface icons come from lucide-react. |
-| `apps/mobile` | Expo app for players |
-| `packages/shared` | Zod schemas, labels, and date helpers |
+| `apps/mobile` | Expo Go-compatible mobile app (React Navigation, HeroUI Native + Uniwind, light/dark theme, SVG charts, lineup pitch, CSV imports, image uploads) |
+| `packages/shared` | Zod schemas, labels, date helpers, and `effectivePlayerStatus` for date-based on-leave display |
 
 The backend in `apps/api/src` is organized into modular NestJS feature modules (`auth`, `me`, `clubs`, `players`, `events`, `transactions`, `inventory`, `admin`) with a global `PrismaModule`, shared `ZodValidationPipe` reusing `@myclub/shared` schemas, HMAC/RBAC guards (`AuthGuard`, `ClubMemberGuard`, `ClubManagerGuard`, `AdminGuard`), a shared multipart image upload helper, and a global `ApiExceptionFilter` preserving the `{ error: string }` response format.
 
@@ -60,6 +70,7 @@ The backend in `apps/api/src` is organized into modular NestJS feature modules (
 | `npm run db:migrate` | Apply Prisma migrations |
 | `npm test -w @myclub/api` | Run NestJS API unit and integration tests |
 | `npm test -w @myclub/shared` | Run shared schema and domain helper tests |
+| `npm test -w @myclub/mobile` | Run Expo mobile unit and screen tests (`jest-expo` + RNTL) |
 | `npm run typecheck` | Typecheck shared, API, web, and mobile |
 
 ## Requirements
@@ -166,4 +177,6 @@ npm run dev:mobile
 - Web: http://localhost:3000
 - Mobile: Expo. Press `w` for a browser preview, or open the project in Expo Go.
 
-On a phone, the API is not `localhost`. Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` to this computer’s LAN address, for example `http://192.168.1.20:4000`. The Android emulator uses `http://10.0.2.2:4000` when that variable is unset.
+On a **physical device**, `localhost` in the app means the phone — not your Mac. In development the mobile client automatically uses the same LAN host as Expo Metro (`Constants.expoConfig.hostUri`) with API port `4000`, even if `EXPO_PUBLIC_API_URL` is `http://localhost:4000`. Keep the phone and computer on the same Wi‑Fi, run `npm run dev:api` (the API listens on `0.0.0.0:4000`), and restart Expo after changing `.env`. Override manually with `EXPO_PUBLIC_API_URL=http://192.168.x.x:4000` when needed. The Android emulator uses `http://10.0.2.2:4000` when auto-detection does not apply.
+
+**CORS (Expo web only):** Browser previews (`w` in Expo) call the API from `http://localhost:8081`. Native Expo Go does not use CORS. In development the API automatically allows localhost web and Expo origins even when `CORS_ORIGINS` only lists `http://localhost:3000`; restart `npm run dev:api` after changing env. Production must list every real app origin explicitly.

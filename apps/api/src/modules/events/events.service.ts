@@ -5,6 +5,7 @@ import {
   eventTypes,
   type EventWrite,
   type lineupWriteSchema,
+  effectivePlayerStatus,
   localISODate,
   managerAttendanceSchema,
   managesClub,
@@ -230,7 +231,18 @@ export class EventsService {
       const body = new ZodValidationPipe(playerRsvpSchema).transform(raw);
       const player = await this.prisma.player.findFirst({ where: { clubId, userId } });
       if (!player) throw new BadRequestException("Your account is not linked to a roster profile.");
-      if (player.status === "left") throw new ForbiddenException("Left players cannot reply.");
+      if (
+        effectivePlayerStatus({
+          status: player.status,
+          statusBeforeLeave: player.statusBeforeLeave,
+          injuryArea: player.injuryArea,
+          expectedReturnDate: player.expectedReturnDate ? isoFromDb(player.expectedReturnDate) : null,
+          leaveStart: player.leaveStart ? isoFromDb(player.leaveStart) : null,
+          leaveEnd: player.leaveEnd ? isoFromDb(player.leaveEnd) : null,
+        }) === "left"
+      ) {
+        throw new ForbiddenException("Left players cannot reply.");
+      }
       const row = await this.prisma.attendance.upsert({
         where: { playerId_eventId: { playerId: player.id, eventId: event.id } },
         create: {

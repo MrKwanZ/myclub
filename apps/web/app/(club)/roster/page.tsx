@@ -15,6 +15,7 @@ import { useSession } from "@/lib/session";
 import { usePagedRows } from "@/lib/usePagedRows";
 import {
   canonicalPosition,
+  effectivePlayerStatus,
   managesClub,
   playerStatusLabel,
   queryRosterRows,
@@ -57,7 +58,11 @@ export default function RosterPage() {
   const [sort, setSort] = useState<ColumnSort>({ column: "shirtNumber", direction: "ascending" });
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ordered = useMemo(() => queryRosterRows(players, filters, sort), [players, filters, sort]);
+  const rosterPlayers = useMemo(
+    () => players.map((player) => ({ ...player, status: effectivePlayerStatus(player) })),
+    [players],
+  );
+  const ordered = useMemo(() => queryRosterRows(rosterPlayers, filters, sort), [rosterPlayers, filters, sort]);
   const page = usePagedRows(ordered, 10);
   const filtering = rosterFiltersActive(filters);
 
