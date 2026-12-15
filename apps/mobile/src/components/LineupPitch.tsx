@@ -1,28 +1,144 @@
 import type { LineupPlayer, MatchLineup } from "@myclub/shared";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import {
   Image,
-  PanResponder,
   Pressable,
   StyleSheet,
   Text,
   View,
   type LayoutChangeEvent,
 } from "react-native";
+import { Gesture, GestureDetector, type GestureTouchEvent, type GestureType } from "react-native-gesture-handler";
 import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
 import { useTheme } from "../theme";
 import { ModalSheet } from "../ui";
 
 const PITCH_ASPECT = 3 / 4; // width / height = 0.75 (portrait soccer pitch)
+const MARKER_WIDTH = 64;
+const MARKER_HEIGHT = 54;
+const MARKER_OFFSET_X = MARKER_WIDTH / 2;
+const MARKER_OFFSET_Y = 28;
+const DRAG_START_DISTANCE = 2;
 
 export interface LineupPitchProps {
   players: LineupPlayer[];
   jerseyUrl?: string | null;
   interactive?: boolean;
   selectedPlayerId?: string | null;
+  /** Native scroll-view gesture tag. The pitch pan blocks it so the screen does not scroll. */
+  scrollHandlerTag?: number | null;
   onSelectPlayer?: (playerId: string) => void;
   onMovePlayer?: (playerId: string, x: number, y: number) => void;
   onTapPitch?: (x: number, y: number) => void;
+}
+
+type PitchDragRefs = {
+  players: LineupPlayer[];
+  pitchWidth: number;
+  pitchHeight: number;
+  selectedPlayerId?: string | null;
+  onSelectPlayer?: (playerId: string) => void;
+  onMovePlayer?: (playerId: string, x: number, y: number) => void;
+};
+
+type PitchDragState = {
+  playerId: string | null;
+  startX: number;
+  startY: number;
+  originX: number;
+  originY: number;
+};
+
+export function playerIdAtPitchPoint(
+  players: LineupPlayer[],
+  pitchWidth: number,
+  pitchHeight: number,
+  x: number,
+  y: number,
+  selectedPlayerId?: string | null,
+) {
+  const hits = players.filter((player) => {
+    const left = (player.x / 100) * pitchWidth - MARKER_OFFSET_X;
+    const top = (player.y / 100) * pitchHeight - MARKER_OFFSET_Y;
+    return x >= left && x <= left + MARKER_WIDTH && y >= top && y <= top + MARKER_HEIGHT;
+  });
+  if (hits.length === 0) return null;
+  return (hits.find((player) => player.playerId === selectedPlayerId) ?? hits[hits.length - 1]).playerId;
+}
+
+export function draggedPitchPercent(
+  start: { x: number; y: number },
+  delta: { x: number; y: number },
+  pitch: { width: number; height: number },
+) {
+  if (pitch.width <= 0 || pitch.height <= 0) return null;
+  if (Math.hypot(delta.x, delta.y) < DRAG_START_DISTANCE) return null;
+  const nextX = Math.min(96, Math.max(4, Math.round((start.x + (delta.x / pitch.width) * 100) * 100) / 100));
+  const nextY = Math.min(96, Math.max(4, Math.round((start.y + (delta.y / pitch.height) * 100) * 100) / 100));
+  return { x: nextX, y: nextY };
+}
+
+export function createPitchDragGesture(
+  scrollHandlerTag: number | null,
+  refs: MutableRefObject<PitchDragRefs>,
+  drag: MutableRefObject<PitchDragState>,
+) {
+  const gesture = Gesture.Pan()
+    .runOnJS(true)
+    .minDistance(DRAG_START_DISTANCE)
+    .shouldCancelWhenOutside(false)
+    .cancelsTouchesInView(false)
+    .onTouchesDown((event: GestureTouchEvent) => {
+      const touch = event.allTouches[0];
+      const current = refs.current;
+      if (!touch) {
+        drag.current.playerId = null;
+        return;
+      }
+      const playerId = playerIdAtPitchPoint(
+        current.players,
+        current.pitchWidth,
+        current.pitchHeight,
+        touch.x,
+        touch.y,
+        current.selectedPlayerId,
+      );
+      drag.current = {
+        playerId,
+        startX: 0,
+        startY: 0,
+        originX: touch.x,
+        originY: touch.y,
+      };
+      if (!playerId) return;
+      const player = current.players.find((item) => item.playerId === playerId);
+      drag.current.startX = player?.x ?? 0;
+      drag.current.startY = player?.y ?? 0;
+      current.onSelectPlayer?.(playerId);
+    })
+    .onTouchesMove((event: GestureTouchEvent) => {
+      const touch = event.allTouches[0];
+      const playerId = drag.current.playerId;
+      if (!touch || !playerId) return;
+      const current = refs.current;
+      const next = draggedPitchPercent(
+        { x: drag.current.startX, y: drag.current.startY },
+        { x: touch.x - drag.current.originX, y: touch.y - drag.current.originY },
+        { width: current.pitchWidth, height: current.pitchHeight },
+      );
+      if (!next) return;
+      current.onMovePlayer?.(playerId, next.x, next.y);
+    })
+    .onFinalize(() => {
+      drag.current.playerId = null;
+    });
+
+  if (scrollHandlerTag != null) {
+    const scrollGesture = { current: { handlerTag: scrollHandlerTag } } as RefObject<GestureType>;
+    gesture.blocksExternalGesture(scrollGesture);
+  }
+
+  return gesture;
 }
 
 export function LineupPitch({
@@ -30,19 +146,52 @@ export function LineupPitch({
   jerseyUrl,
   interactive = false,
   selectedPlayerId,
+  scrollHandlerTag = null,
   onSelectPlayer,
   onMovePlayer,
   onTapPitch,
 }: LineupPitchProps) {
   const [size, setSize] = useState({ width: 300, height: 400 });
+  const dragRefs = useRef<PitchDragRefs>({
+    players,
+    pitchWidth: size.width,
+    pitchHeight: size.height,
+    selectedPlayerId,
+    onSelectPlayer,
+    onMovePlayer,
+  });
+  dragRefs.current = {
+    players,
+    pitchWidth: size.width,
+    pitchHeight: size.height,
+    selectedPlayerId,
+    onSelectPlayer,
+    onMovePlayer,
+  };
+  const dragState = useRef<PitchDragState>({
+    playerId: null,
+    startX: 0,
+    startY: 0,
+    originX: 0,
+    originY: 0,
+  });
+  const pan = useMemo(
+    () => createPitchDragGesture(scrollHandlerTag, dragRefs, dragState),
+    [scrollHandlerTag],
+  );
 
   function handleLayout(event: LayoutChangeEvent) {
     const w = event.nativeEvent.layout.width;
     if (w > 0) setSize({ width: w, height: Math.round(w / PITCH_ASPECT) });
   }
 
-  return (
-    <View style={[styles.pitchWrap, { height: size.height }]} onLayout={handleLayout}>
+  const pitch = (
+    <View
+      collapsable={false}
+      testID="lineup-pitch"
+      style={[styles.pitchWrap, { height: size.height }]}
+      onLayout={handleLayout}
+    >
       <Svg width="100%" height="100%" viewBox="0 0 300 400" style={StyleSheet.absoluteFill}>
         {/* Pitch grass stripes */}
         <Rect x={0} y={0} width={300} height={400} rx={12} fill="#1b7a3d" />
@@ -72,7 +221,7 @@ export function LineupPitch({
 
       {interactive && onTapPitch ? (
         <Pressable
-          style={StyleSheet.absoluteFill}
+          style={[StyleSheet.absoluteFill, styles.pitchTapLayer]}
           onPress={(e) => {
             const { locationX, locationY } = e.nativeEvent;
             if (size.width <= 0 || size.height <= 0) return;
@@ -90,14 +239,14 @@ export function LineupPitch({
           jerseyUrl={jerseyUrl}
           pitchWidth={size.width}
           pitchHeight={size.height}
-          interactive={interactive}
           selected={selectedPlayerId === player.playerId}
-          onSelect={() => onSelectPlayer?.(player.playerId)}
-          onMove={(x, y) => onMovePlayer?.(player.playerId, x, y)}
         />
       ))}
     </View>
   );
+
+  if (!interactive) return pitch;
+  return <GestureDetector gesture={pan}>{pitch}</GestureDetector>;
 }
 
 function PitchMarker({
@@ -105,62 +254,24 @@ function PitchMarker({
   jerseyUrl,
   pitchWidth,
   pitchHeight,
-  interactive,
   selected,
-  onSelect,
-  onMove,
 }: {
   player: LineupPlayer;
   jerseyUrl?: string | null;
   pitchWidth: number;
   pitchHeight: number;
-  interactive: boolean;
   selected: boolean;
-  onSelect: () => void;
-  onMove: (x: number, y: number) => void;
 }) {
   const { colors } = useTheme();
-  const startRef = useRef({ x: player.x, y: player.y });
-  const latestPos = useRef({ x: player.x, y: player.y });
-  latestPos.current = { x: player.x, y: player.y };
-  const pitchRef = useRef({ w: pitchWidth, h: pitchHeight });
-  pitchRef.current = { w: pitchWidth, h: pitchHeight };
-  const onMoveRef = useRef(onMove);
-  onMoveRef.current = onMove;
-  const onSelectRef = useRef(onSelect);
-  onSelectRef.current = onSelect;
-
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => interactive,
-        onMoveShouldSetPanResponder: (_, gesture) =>
-          interactive && (Math.abs(gesture.dx) > 3 || Math.abs(gesture.dy) > 3),
-        onPanResponderGrant: () => {
-          startRef.current = { ...latestPos.current };
-          onSelectRef.current();
-        },
-        onPanResponderMove: (_, gesture) => {
-          const { w, h } = pitchRef.current;
-          if (w <= 0 || h <= 0) return;
-          const nextX = Math.min(96, Math.max(4, Math.round((startRef.current.x + (gesture.dx / w) * 100) * 100) / 100));
-          const nextY = Math.min(96, Math.max(4, Math.round((startRef.current.y + (gesture.dy / h) * 100) * 100) / 100));
-          onMoveRef.current(nextX, nextY);
-        },
-      }),
-    [interactive],
-  );
-
-  const left = (player.x / 100) * pitchWidth - 32;
-  const top = (player.y / 100) * pitchHeight - 28;
+  const left = (player.x / 100) * pitchWidth - MARKER_OFFSET_X;
+  const top = (player.y / 100) * pitchHeight - MARKER_OFFSET_Y;
   const isGk = player.position === "Goalkeeper";
 
   return (
     <View
-      {...(interactive ? panResponder.panHandlers : {})}
       style={[
         styles.marker,
-        { left, top },
+        { left, top, zIndex: selected ? 3 : 2 },
         selected ? { transform: [{ scale: 1.08 }] } : null,
       ]}
     >
@@ -223,9 +334,12 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     position: "relative",
   },
+  pitchTapLayer: {
+    zIndex: 0,
+  },
   marker: {
     position: "absolute",
-    width: 64,
+    width: MARKER_WIDTH,
     alignItems: "center",
     gap: 2,
   },

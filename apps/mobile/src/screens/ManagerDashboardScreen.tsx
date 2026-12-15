@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ApiError, api } from "../api";
 import { DoughnutChart, SingleBarChart } from "../components/Charts";
+import { DataTable } from "../heroui-adapt";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
 import {
@@ -170,27 +171,26 @@ export function ManagerDashboardScreen() {
           </Card>
 
           {recentTx.length > 0 ? (
-            <Card>
-              <Text style={[styles.cardTitle, { color: colors.ink }]}>Recent Transactions</Text>
-              {recentTx.map((tx) => (
-                <View key={tx.id} style={[styles.listRow, { borderBottomColor: colors.hairline }]}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: colors.ink, fontSize: 14, fontWeight: "600" }}>{tx.item}</Text>
-                    <Text style={{ color: colors.inkMuted, fontSize: 12 }}>{tx.date}</Text>
-                  </View>
-                  <Text
-                    style={{
-                      color: tx.type === "income" ? colors.green : colors.danger,
-                      fontWeight: "700",
-                      fontSize: 14,
-                    }}
-                  >
-                    {tx.type === "income" ? "+" : "-"}
-                    {formatUsdInteger(tx.amount) ?? tx.amount}
-                  </Text>
-                </View>
-              ))}
-            </Card>
+            <DataTable
+              label="Recent transactions"
+              columns={[
+                { key: "date", label: "Date", width: 120 },
+                { key: "item", label: "Item", width: 140 },
+                { key: "type", label: "Type", width: 110 },
+                { key: "amount", label: "Amount", width: 100 },
+                { key: "notes", label: "Notes", width: 160 },
+              ]}
+              rows={recentTx.map((tx) => ({
+                key: tx.id,
+                cells: [
+                  tx.date,
+                  tx.item,
+                  <Pill key="type" text={tx.type === "income" ? "Income" : "Expense"} tone={tx.type} />,
+                  `${tx.type === "income" ? "+" : "-"}${formatUsdInteger(tx.amount) ?? tx.amount}`,
+                  tx.notes || "–",
+                ],
+              }))}
+            />
           ) : null}
 
           <SectionHeader title="Fixtures & Results" />

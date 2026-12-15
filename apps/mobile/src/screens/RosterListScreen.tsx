@@ -15,13 +15,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ApiError, api } from "../api";
 import { CsvImportModal } from "../components/CsvImportModal";
+import { DataTable, DatePickerField, DateRangeField, NumberField } from "../heroui-adapt";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
 import {
   Banner,
   Button,
-  Card,
-  EmptyState,
   Field,
   ModalSheet,
   OptionChips,
@@ -228,53 +227,37 @@ export function RosterListScreen({ onSelectPlayer }: { onSelectPlayer?: (playerI
           <SkeletonBlock height={82} />
           <SkeletonBlock height={82} />
         </>
-      ) : rows.length === 0 ? (
-        <EmptyState title="No players match" subtitle="Add a player or adjust your filters." />
       ) : (
-        rows.map((player) => (
-          <Card
-            key={player.id}
-            onPress={onSelectPlayer ? () => onSelectPlayer(player.id) : undefined}
-          >
-            <View style={styles.spread}>
-              <View style={styles.playerLeft}>
-                <View style={[styles.shirtBadge, { backgroundColor: colors.primarySoft, borderColor: colors.hairline }]}>
-                  <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 15 }}>
-                    {player.shirtNumber != null ? `#${player.shirtNumber}` : "—"}
-                  </Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.ink, fontSize: 16, fontWeight: "700" }}>{player.name}</Text>
-                  <Text style={{ color: colors.inkMuted, fontSize: 13 }}>
-                    {canonicalPosition(player.position) || "No position"}
-                    {player.contact ? ` · ${player.contact}` : ""}
-                  </Text>
-                </View>
-              </View>
-              <Pill text={playerStatusLabel(player.status)} tone={player.status} />
-            </View>
-            <View style={styles.spread}>
-              <Text style={{ color: colors.inkSecondary, fontSize: 12 }}>
-                G: {player.goals} · A: {player.assists} · Mins: {player.playedMinutes}
-              </Text>
-              {player.recentAttendance && player.recentAttendance.length > 0 ? (
-                <View style={styles.formRow}>
-                  {player.recentAttendance.map((mark, i) => (
-                    <View
-                      key={i}
-                      style={[
-                        styles.formDot,
-                        { backgroundColor: mark === "S" ? colors.green : colors.danger },
-                      ]}
-                    >
-                      <Text style={styles.formDotText}>{mark}</Text>
-                    </View>
+        <DataTable
+          label="Roster"
+          empty="No players match"
+          columns={[
+            { key: "name", label: "Player", width: 150 },
+            { key: "position", label: "Position", width: 120 },
+            { key: "shirt", label: "No.", width: 72 },
+            { key: "status", label: "Status", width: 110 },
+            { key: "attendance", label: "Attendance", width: 140 },
+          ]}
+          rows={rows.map((player) => ({
+            key: player.id,
+            onPress: onSelectPlayer ? () => onSelectPlayer(player.id) : undefined,
+            cells: [
+              player.name,
+              canonicalPosition(player.position) || "–",
+              player.shirtNumber ?? "–",
+              <Pill key="status" text={playerStatusLabel(player.status)} tone={player.status} />,
+              player.recentAttendance && player.recentAttendance.length > 0 ? (
+                <View key="marks" style={styles.formRow}>
+                  {player.recentAttendance.map((mark, index) => (
+                    <Pill key={index} text={mark} tone={mark === "S" ? "success" : "danger"} />
                   ))}
                 </View>
-              ) : null}
-            </View>
-          </Card>
-        ))
+              ) : (
+                "–"
+              ),
+            ],
+          }))}
+        />
       )}
 
       <ModalSheet
@@ -303,7 +286,7 @@ export function RosterListScreen({ onSelectPlayer }: { onSelectPlayer?: (playerI
         />
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
-            <Field label="Shirt No." value={shirtNumber} onChangeText={setShirtNumber} keyboardType="number-pad" placeholder="10" />
+            <NumberField label="Shirt No." value={shirtNumber} onChange={setShirtNumber} min={0} />
           </View>
           <View style={{ flex: 1 }}>
             <Field label="Contact" value={contact} onChangeText={setContact} keyboardType="phone-pad" placeholder="555-0199" />
@@ -318,33 +301,29 @@ export function RosterListScreen({ onSelectPlayer }: { onSelectPlayer?: (playerI
         {status === "injured" ? (
           <>
             <Field label="Injury Area" value={injuryArea} onChangeText={setInjuryArea} placeholder="Ankle sprain" />
-            <Field
-              label="Expected Return Date (YYYY-MM-DD)"
-              value={expectedReturnDate}
-              onChangeText={setExpectedReturnDate}
-              placeholder="2026-12-28"
-            />
+            <DatePickerField label="Expected Return Date" value={expectedReturnDate} onChange={setExpectedReturnDate} />
           </>
         ) : null}
         {status === "left" ? (
-          <View style={styles.row}>
-            <View style={{ flex: 1 }}>
-              <Field label="Leave Start" value={leaveStart} onChangeText={setLeaveStart} placeholder="YYYY-MM-DD" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Field label="Leave End" value={leaveEnd} onChangeText={setLeaveEnd} placeholder="YYYY-MM-DD" />
-            </View>
-          </View>
+          <DateRangeField
+            label="Leave"
+            start={leaveStart}
+            end={leaveEnd}
+            onChange={({ start, end }) => {
+              setLeaveStart(start);
+              setLeaveEnd(end);
+            }}
+          />
         ) : null}
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
-            <Field label="Goals" value={goals} onChangeText={setGoals} keyboardType="number-pad" />
+            <NumberField label="Goals" value={goals} onChange={setGoals} min={0} />
           </View>
           <View style={{ flex: 1 }}>
-            <Field label="Assists" value={assists} onChangeText={setAssists} keyboardType="number-pad" />
+            <NumberField label="Assists" value={assists} onChange={setAssists} min={0} />
           </View>
           <View style={{ flex: 1 }}>
-            <Field label="Saves" value={saves} onChangeText={setSaves} keyboardType="number-pad" />
+            <NumberField label="Saves" value={saves} onChange={setSaves} min={0} />
           </View>
         </View>
       </ModalSheet>

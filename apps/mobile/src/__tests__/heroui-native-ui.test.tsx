@@ -16,6 +16,13 @@ describe("HeroUI Native UI wrappers", () => {
     expect(screen.getByText("Sign in")).toBeTruthy();
   });
 
+  it("shows icon and label when iconPlacement is leading", async () => {
+    await render(
+      <Button label="Save" iconPlacement="leading" icon={<></>} onPress={() => {}} />,
+    );
+    expect(screen.getByText("Save")).toBeTruthy();
+  });
+
   it("renders status chips and card content", async () => {
     await render(
       <Card>

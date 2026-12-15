@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ApiError, api } from "../api";
 import { LineupPreviewModal } from "../components/LineupPitch";
+import { NumberField } from "../heroui-adapt";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
 import {
@@ -181,10 +182,10 @@ export function MatchesScreen() {
         <Field label="Opponent" value={opponent} onChangeText={setOpponent} />
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
-            <Field label="Score For" value={scoreFor} onChangeText={setScoreFor} keyboardType="number-pad" />
+            <NumberField label="Score For" value={scoreFor} onChange={setScoreFor} min={0} />
           </View>
           <View style={{ flex: 1 }}>
-            <Field label="Score Against" value={scoreAgainst} onChangeText={setScoreAgainst} keyboardType="number-pad" />
+            <NumberField label="Score Against" value={scoreAgainst} onChange={setScoreAgainst} min={0} />
           </View>
         </View>
       </ModalSheet>

@@ -298,7 +298,7 @@ export default function DashboardPage() {
 
           <Card>
             <Card.Header>
-              <Card.Title>Year Results</Card.Title>
+              <Card.Title>Yearly Result</Card.Title>
             </Card.Header>
             <Card.Content>
               <YearResultsChart
@@ -468,9 +468,5 @@ function YearResultsChart({
 }) {
   if (wins + draws + losses === 0)
     return <p className="muted">No results this year.</p>;
-  return (
-    <div className="dash-chart" data-testid="year-results-chart">
-      <YearResultsPieChart wins={wins} draws={draws} losses={losses} />
-    </div>
-  );
+  return <YearResultsPieChart wins={wins} draws={draws} losses={losses} />;
 }

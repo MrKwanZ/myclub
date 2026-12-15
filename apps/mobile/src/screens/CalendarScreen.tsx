@@ -2,28 +2,22 @@ import {
   eventSummary,
   localISODate,
   monthBounds,
-  monthGrid,
-  monthTitle,
-  shiftMonth,
   type ClubEvent,
 } from "@myclub/shared";
-import { ChevronLeft, ChevronRight } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text } from "react-native";
 import { ApiError, api } from "../api";
 import { LineupPreviewModal } from "../components/LineupPitch";
+import { MonthCalendar } from "../heroui-adapt";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
-import { Banner, Button, EmptyState } from "../ui";
+import { Banner, EmptyState } from "../ui";
 import { EventCard, type PlayerReply } from "./UpcomingScreen";
-
-const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export function CalendarScreen({ initialDate }: { initialDate?: string }) {
   const session = useSession();
   const { colors } = useTheme();
   const now = new Date();
-  const [today] = useState(localISODate(now));
   const [cursor, setCursor] = useState(() => {
     if (initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate)) {
       const [y, m] = initialDate.split("-").map(Number);
@@ -67,12 +61,6 @@ export function CalendarScreen({ initialDate }: { initialDate?: string }) {
     };
   }, [cursor, session.token, session.clubId, session.role]);
 
-  function move(delta: number) {
-    const next = shiftMonth(cursor.year, cursor.monthIndex, delta);
-    setCursor(next);
-    setSelected(monthBounds(next.year, next.monthIndex).from);
-  }
-
   async function reply(eventId: string, status: PlayerReply) {
     if (!session.token || !session.clubId) return;
     setPendingId(eventId);
@@ -97,9 +85,6 @@ export function CalendarScreen({ initialDate }: { initialDate?: string }) {
     }
   }
 
-  const cells = monthGrid(cursor.year, cursor.monthIndex);
-  const weeks: Array<Array<string | null>> = [];
-  for (let index = 0; index < cells.length; index += 7) weeks.push(cells.slice(index, index + 7));
   const byDate = new Map<string, ClubEvent[]>();
   for (const event of events) {
     const list = byDate.get(event.date) ?? [];
@@ -113,67 +98,18 @@ export function CalendarScreen({ initialDate }: { initialDate?: string }) {
     <ScrollView style={{ flex: 1, backgroundColor: colors.canvasSoft }} contentContainerStyle={styles.content}>
       <Text style={[styles.title, { color: colors.ink }]}>Calendar</Text>
       {error ? <Banner text={error} /> : null}
-      <View style={styles.spread}>
-        <Text style={[styles.month, { color: colors.ink }]}>{monthTitle(cursor.year, cursor.monthIndex)}</Text>
-        <View style={styles.row}>
-          <Button
-            label="Prev"
-            kind="utility"
-            compact
-            icon={<ChevronLeft size={15} color={colors.ink} />}
-            onPress={() => move(-1)}
-          />
-          <Button
-            label="Next"
-            kind="utility"
-            compact
-            icon={<ChevronRight size={15} color={colors.ink} />}
-            onPress={() => move(1)}
-          />
-        </View>
-      </View>
-
-      <View style={styles.week}>
-        {weekdays.map((day) => (
-          <Text key={day} style={[styles.weekday, { color: colors.inkMuted }]}>
-            {day}
-          </Text>
-        ))}
-      </View>
-      {weeks.map((week, weekIndex) => (
-        <View key={weekIndex} style={styles.weekRow}>
-          {week.map((iso, dayIndex) => {
-            if (!iso) return <View key={`empty-${weekIndex}-${dayIndex}`} style={styles.cell} />;
-            const count = byDate.get(iso)?.length ?? 0;
-            const active = iso === selected;
-            return (
-              <Pressable
-                key={iso}
-                accessibilityRole="button"
-                onPress={() => setSelected(iso)}
-                style={[
-                  styles.cell,
-                  styles.day,
-                  {
-                    backgroundColor: active ? colors.primarySoft : colors.card,
-                    borderColor: active ? colors.primary : colors.hairline,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.num,
-                    { color: iso === today ? colors.primary : colors.ink },
-                  ]}
-                >
-                  {Number(iso.slice(-2))}
-                </Text>
-                {count > 0 ? <Text style={[styles.count, { color: colors.teal }]}>{count}</Text> : null}
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
+      <MonthCalendar
+        accessibilityLabel="Club calendar"
+        year={cursor.year}
+        monthIndex={cursor.monthIndex}
+        selected={selected}
+        marked={events.map((event) => event.date)}
+        onSelect={setSelected}
+        onMonthChange={(next) => {
+          setCursor(next);
+          setSelected(monthBounds(next.year, next.monthIndex).from);
+        }}
+      />
 
       <Text style={[styles.section, { color: colors.ink }]}>{selected}</Text>
       {dayEvents.length === 0 ? (
@@ -204,20 +140,5 @@ export function CalendarScreen({ initialDate }: { initialDate?: string }) {
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 12, paddingBottom: 36 },
   title: { fontSize: 32, fontWeight: "700", letterSpacing: -0.96 },
-  month: { fontSize: 18, fontWeight: "700" },
   section: { fontSize: 17, fontWeight: "700", marginTop: 6 },
-  spread: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
-  row: { flexDirection: "row", gap: 8 },
-  week: { flexDirection: "row" },
-  weekRow: { flexDirection: "row", gap: 4 },
-  weekday: { flex: 1, textAlign: "center", fontSize: 12, fontWeight: "600" },
-  cell: { flex: 1, minHeight: 50 },
-  day: {
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 4,
-    justifyContent: "space-between",
-  },
-  num: { fontSize: 13, fontWeight: "600" },
-  count: { fontSize: 11, fontWeight: "700" },
 });

@@ -15,6 +15,7 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native
 import { ApiError, api } from "../api";
 import { DualBarChart } from "../components/Charts";
 import { CsvImportModal } from "../components/CsvImportModal";
+import { DataTable, DatePickerField, NumberField } from "../heroui-adapt";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
 import {
@@ -274,46 +275,43 @@ export function FinanceScreen() {
       {rows.length === 0 ? (
         <EmptyState title="No transactions" subtitle="Record income or expenses to track your club balance." />
       ) : (
-        rows.map((tx) => (
-          <Card key={tx.id}>
-            <View style={styles.spread}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ color: colors.ink, fontSize: 15, fontWeight: "700" }}>{tx.item}</Text>
-                <Text style={{ color: colors.inkMuted, fontSize: 12 }}>{tx.date}</Text>
-              </View>
-              <View style={{ alignItems: "flex-end", gap: 4 }}>
-                <Text
-                  style={{
-                    color: tx.type === "income" ? colors.green : colors.danger,
-                    fontSize: 16,
-                    fontWeight: "700",
-                  }}
-                >
-                  {tx.type === "income" ? "+" : "-"}
-                  {formatUsdInteger(tx.amount) ?? tx.amount}
-                </Text>
-                <Pill text={tx.type === "income" ? "Income" : "Expense"} tone={tx.type} />
-              </View>
-            </View>
-            {tx.notes ? <Text style={{ color: colors.inkSecondary, fontSize: 13 }}>{tx.notes}</Text> : null}
-            <View style={styles.row}>
-              <Button
-                label="Edit"
-                kind="utility"
-                compact
-                icon={<Edit2 size={13} color={colors.ink} />}
-                onPress={() => openEdit(tx)}
-              />
-              <Button
-                label="Delete"
-                kind="ghost"
-                compact
-                icon={<Trash2 size={13} color={colors.danger} />}
-                onPress={() => setDeleting(tx)}
-              />
-            </View>
-          </Card>
-        ))
+        <DataTable
+          label="Transactions"
+          columns={[
+            { key: "date", label: "Date", width: 120 },
+            { key: "item", label: "Item", width: 140 },
+            { key: "type", label: "Type", width: 110 },
+            { key: "amount", label: "Amount", width: 100 },
+            { key: "notes", label: "Notes", width: 160 },
+            { key: "actions", label: "Actions", width: 96 },
+          ]}
+          rows={rows.map((tx) => ({
+            key: tx.id,
+            cells: [
+              tx.date,
+              tx.item,
+              <Pill key="type" text={tx.type === "income" ? "Income" : "Expense"} tone={tx.type} />,
+              `${tx.type === "income" ? "+" : "-"}${formatUsdInteger(tx.amount) ?? tx.amount}`,
+              tx.notes || "–",
+              <View key="actions" style={styles.row}>
+                <Button
+                  label="Edit"
+                  kind="utility"
+                  compact
+                  icon={<Edit2 size={13} color={colors.ink} />}
+                  onPress={() => openEdit(tx)}
+                />
+                <Button
+                  label="Delete"
+                  kind="ghost"
+                  compact
+                  icon={<Trash2 size={13} color={colors.danger} />}
+                  onPress={() => setDeleting(tx)}
+                />
+              </View>,
+            ],
+          }))}
+        />
       )}
 
       <ModalSheet
@@ -342,10 +340,10 @@ export function FinanceScreen() {
         <Field label="Item" value={item} onChangeText={setItem} placeholder="Pitch rental" />
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
-            <Field label="Amount ($)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="120.00" />
+            <NumberField label="Amount ($)" value={amount} onChange={setAmount} min={0} decimal />
           </View>
           <View style={{ flex: 1 }}>
-            <Field label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} placeholder="2026-12-10" />
+            <DatePickerField label="Date" value={date} onChange={setDate} />
           </View>
         </View>
         <Field label="Notes (optional)" value={notes} onChangeText={setNotes} multiline />

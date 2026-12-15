@@ -13,6 +13,7 @@ import { Edit2, Link2, Trash2 } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ApiError, api } from "../api";
+import { DatePickerField, DateRangeField, NumberField } from "../heroui-adapt";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
 import {
@@ -347,7 +348,7 @@ export function PlayerDetailScreen({
         />
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
-            <Field label="Shirt No." value={shirtNumber} onChangeText={setShirtNumber} keyboardType="number-pad" />
+            <NumberField label="Shirt No." value={shirtNumber} onChange={setShirtNumber} min={0} />
           </View>
           <View style={{ flex: 1 }}>
             <Field label="Contact" value={contact} onChangeText={setContact} keyboardType="phone-pad" />
@@ -362,39 +363,40 @@ export function PlayerDetailScreen({
         {status === "injured" ? (
           <>
             <Field label="Injury Area" value={injuryArea} onChangeText={setInjuryArea} />
-            <Field label="Expected Return (YYYY-MM-DD)" value={expectedReturnDate} onChangeText={setExpectedReturnDate} />
+            <DatePickerField label="Expected Return" value={expectedReturnDate} onChange={setExpectedReturnDate} />
           </>
         ) : null}
         {status === "left" ? (
-          <View style={styles.row}>
-            <View style={{ flex: 1 }}>
-              <Field label="Leave Start" value={leaveStart} onChangeText={setLeaveStart} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Field label="Leave End" value={leaveEnd} onChangeText={setLeaveEnd} />
-            </View>
-          </View>
+          <DateRangeField
+            label="Leave"
+            start={leaveStart}
+            end={leaveEnd}
+            onChange={({ start, end }) => {
+              setLeaveStart(start);
+              setLeaveEnd(end);
+            }}
+          />
         ) : null}
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
-            <Field label="Goals" value={goals} onChangeText={setGoals} keyboardType="number-pad" />
+            <NumberField label="Goals" value={goals} onChange={setGoals} min={0} />
           </View>
           <View style={{ flex: 1 }}>
-            <Field label="Assists" value={assists} onChangeText={setAssists} keyboardType="number-pad" />
+            <NumberField label="Assists" value={assists} onChange={setAssists} min={0} />
           </View>
           <View style={{ flex: 1 }}>
-            <Field label="Saves" value={saves} onChangeText={setSaves} keyboardType="number-pad" />
+            <NumberField label="Saves" value={saves} onChange={setSaves} min={0} />
           </View>
         </View>
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
-            <Field label="Minutes" value={playedMinutes} onChangeText={setPlayedMinutes} keyboardType="number-pad" />
+            <NumberField label="Minutes" value={playedMinutes} onChange={setPlayedMinutes} min={0} />
           </View>
           <View style={{ flex: 1 }}>
-            <Field label="Yellow" value={yellowCards} onChangeText={setYellowCards} keyboardType="number-pad" />
+            <NumberField label="Yellow" value={yellowCards} onChange={setYellowCards} min={0} />
           </View>
           <View style={{ flex: 1 }}>
-            <Field label="Red" value={redCards} onChangeText={setRedCards} keyboardType="number-pad" />
+            <NumberField label="Red" value={redCards} onChange={setRedCards} min={0} />
           </View>
         </View>
         <Field label="Performance Goals" value={performanceGoals} onChangeText={setPerformanceGoals} multiline />

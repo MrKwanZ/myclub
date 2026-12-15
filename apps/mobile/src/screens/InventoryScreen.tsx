@@ -12,10 +12,10 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native
 import { ApiError, api } from "../api";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
+import { DataTable, NumberField } from "../heroui-adapt";
 import {
   Banner,
   Button,
-  Card,
   ConfirmDialog,
   EmptyState,
   Field,
@@ -192,37 +192,41 @@ export function InventoryScreen() {
       {rows.length === 0 ? (
         <EmptyState title="No equipment found" subtitle="Add balls, jerseys, cones, or medical kits." />
       ) : (
-        rows.map((row) => (
-          <Card key={row.id}>
-            <View style={styles.spread}>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={{ color: colors.ink, fontSize: 16, fontWeight: "700" }}>{row.item}</Text>
-                <Pill text={row.type} tone="primary" />
-              </View>
-              <View style={{ alignItems: "flex-end" }}>
-                <Text style={{ color: colors.inkMuted, fontSize: 11, fontWeight: "600" }}>QTY</Text>
-                <Text style={{ color: colors.ink, fontSize: 22, fontWeight: "700" }}>{row.quantity}</Text>
-              </View>
-            </View>
-            {row.notes ? <Text style={{ color: colors.inkSecondary, fontSize: 13 }}>{row.notes}</Text> : null}
-            <View style={styles.row}>
-              <Button
-                label="Edit"
-                kind="utility"
-                compact
-                icon={<Edit2 size={13} color={colors.ink} />}
-                onPress={() => openEdit(row)}
-              />
-              <Button
-                label="Delete"
-                kind="ghost"
-                compact
-                icon={<Trash2 size={13} color={colors.danger} />}
-                onPress={() => setDeleting(row)}
-              />
-            </View>
-          </Card>
-        ))
+        <DataTable
+          label="Inventory"
+          columns={[
+            { key: "item", label: "Item", width: 160 },
+            { key: "type", label: "Category", width: 120 },
+            { key: "qty", label: "Qty", width: 72 },
+            { key: "notes", label: "Notes", width: 180 },
+            { key: "actions", label: "Actions", width: 96 },
+          ]}
+          rows={rows.map((row) => ({
+            key: row.id,
+            cells: [
+              row.item,
+              <Pill key="type" text={row.type} tone="primary" />,
+              String(row.quantity),
+              row.notes || "–",
+              <View key="actions" style={styles.row}>
+                <Button
+                  label="Edit"
+                  kind="utility"
+                  compact
+                  icon={<Edit2 size={13} color={colors.ink} />}
+                  onPress={() => openEdit(row)}
+                />
+                <Button
+                  label="Delete"
+                  kind="ghost"
+                  compact
+                  icon={<Trash2 size={13} color={colors.danger} />}
+                  onPress={() => setDeleting(row)}
+                />
+              </View>,
+            ],
+          }))}
+        />
       )}
 
       <ModalSheet
@@ -249,7 +253,7 @@ export function InventoryScreen() {
           onChange={setType}
           options={inventoryTypes.map((t) => ({ value: t, label: t }))}
         />
-        <Field label="Quantity" value={quantity} onChangeText={setQuantity} keyboardType="number-pad" />
+        <NumberField label="Quantity" value={quantity} onChange={setQuantity} min={0} />
         <Field label="Notes (optional)" value={notes} onChangeText={setNotes} multiline />
       </ModalSheet>
 

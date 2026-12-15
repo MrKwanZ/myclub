@@ -1,5 +1,6 @@
 import type { ClubEvent, Player } from "@myclub/shared";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { api } from "../api";
 import { AdminScreen } from "../screens/AdminScreen";
 import { FinanceScreen } from "../screens/FinanceScreen";
@@ -194,7 +195,11 @@ describe("Manager & Super Admin screens", () => {
     jest.spyOn(api, "events").mockResolvedValue({ events: [upcomingMatch] });
     const saveLineupSpy = jest.spyOn(api, "saveEventLineup").mockResolvedValue({ event: upcomingMatch });
 
-    await render(<LineupScreen />);
+    await render(
+      <GestureHandlerRootView>
+        <LineupScreen />
+      </GestureHandlerRootView>,
+    );
     await waitFor(() => expect(screen.getByText("Keeper One")).toBeTruthy());
 
     await fireEvent.press(screen.getByText("Keeper One"));

@@ -12,11 +12,12 @@ import {
 } from "@myclub/shared";
 import { Upload } from "lucide-react-native";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { ApiError, api } from "../api";
+import { DataTable } from "../heroui-adapt";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
-import { Banner, Button, Card, ConfirmDialog, ModalSheet } from "../ui";
+import { Banner, Button, ConfirmDialog, ModalSheet } from "../ui";
 import { pickCsvText } from "../utils/files";
 
 const titles: Record<CsvImportKind, string> = {
@@ -144,46 +145,33 @@ export function CsvImportModal({
               Preview: {parsed.rows.length} row(s)
               {errorCount > 0 ? ` · ${errorCount} row(s) with errors` : " · All valid"}
             </Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator>
-              <View style={{ gap: 6, minWidth: 320 }}>
-                <View style={[styles.row, { borderBottomColor: colors.hairline, borderBottomWidth: 1, paddingBottom: 6 }]}>
-                  {parsed.columns.slice(0, 6).map((col) => (
-                    <Text key={col.key} style={[styles.cell, { color: colors.inkMuted, fontWeight: "700" }]}>
-                      {col.label}
+            <DataTable
+              label="CSV preview"
+              columns={[
+                ...parsed.columns.slice(0, 6).map((col) => ({ key: col.key, label: col.label, width: 140 })),
+                { key: "errors", label: "Errors", width: 220 },
+              ]}
+              rows={parsed.rows.slice(0, 25).map((row, idx) => ({
+                key: String(idx),
+                cells: [
+                  ...parsed.columns.slice(0, 6).map((col) => (
+                    <Text
+                      key={col.key}
+                      numberOfLines={1}
+                      style={{ color: row.errors[col.key] ? colors.danger : colors.ink, fontSize: 15 }}
+                    >
+                      {row.rawCells[col.key] || "—"}
                     </Text>
-                  ))}
-                </View>
-                {parsed.rows.slice(0, 25).map((row, idx) => {
-                  const rowErrors = Object.values(row.errors);
-                  return (
-                    <Card key={idx} style={{ padding: 8, gap: 4 }}>
-                      <View style={styles.row}>
-                        {parsed.columns.slice(0, 6).map((col) => (
-                          <Text
-                            key={col.key}
-                            style={[
-                              styles.cell,
-                              { color: row.errors[col.key] ? colors.danger : colors.ink },
-                            ]}
-                            numberOfLines={1}
-                          >
-                            {row.rawCells[col.key] || "—"}
-                          </Text>
-                        ))}
-                      </View>
-                      {rowErrors.length > 0 ? (
-                        <Text style={{ color: colors.danger, fontSize: 12 }}>{rowErrors.join(" · ")}</Text>
-                      ) : null}
-                    </Card>
-                  );
-                })}
-                {parsed.rows.length > 25 ? (
-                  <Text style={{ color: colors.inkMuted, fontSize: 12 }}>
-                    Showing first 25 of {parsed.rows.length} rows.
-                  </Text>
-                ) : null}
-              </View>
-            </ScrollView>
+                  )),
+                  Object.values(row.errors).join(" · ") || "–",
+                ],
+              }))}
+            />
+            {parsed.rows.length > 25 ? (
+              <Text style={{ color: colors.inkMuted, fontSize: 12 }}>
+                Showing first 25 of {parsed.rows.length} rows.
+              </Text>
+            ) : null}
           </View>
         ) : null}
       </ModalSheet>
@@ -211,8 +199,3 @@ export function CsvImportModal({
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: 10 },
-  cell: { width: 96, fontSize: 12 },
-});

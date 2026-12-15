@@ -17,6 +17,7 @@ import { useCallback, useEffect, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ApiError, api } from "../api";
 import { LineupPreviewModal } from "../components/LineupPitch";
+import { DatePickerField, DateRangeField } from "../heroui-adapt";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
 import {
@@ -361,12 +362,7 @@ export function PlayDashboardScreen() {
               onChangeText={setInjuryArea}
               placeholder="Right hamstring"
             />
-            <Field
-              label="Expected Return Date (YYYY-MM-DD)"
-              value={expectedReturnDate}
-              onChangeText={setExpectedReturnDate}
-              placeholder="2026-12-20"
-            />
+            <DatePickerField label="Expected Return Date" value={expectedReturnDate} onChange={setExpectedReturnDate} />
             <Field
               label="Remarks (optional)"
               value={remarks}
@@ -377,17 +373,14 @@ export function PlayDashboardScreen() {
           </>
         ) : (
           <>
-            <Field
-              label="Leave Start Date (YYYY-MM-DD)"
-              value={leaveStart}
-              onChangeText={setLeaveStart}
-              placeholder="2026-12-15"
-            />
-            <Field
-              label="Leave End Date (YYYY-MM-DD)"
-              value={leaveEnd}
-              onChangeText={setLeaveEnd}
-              placeholder="2026-12-22"
+            <DateRangeField
+              label="Leave"
+              start={leaveStart}
+              end={leaveEnd}
+              onChange={({ start, end }) => {
+                setLeaveStart(start);
+                setLeaveEnd(end);
+              }}
             />
           </>
         )}

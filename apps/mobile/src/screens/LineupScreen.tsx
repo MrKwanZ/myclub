@@ -15,6 +15,7 @@ import * as Sharing from "expo-sharing";
 import { Download, RotateCcw, Save } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView as GestureScrollView, type NativeGesture } from "react-native-gesture-handler";
 import ViewShot, { type ViewShotRef } from "react-native-view-shot";
 import { ApiError, api } from "../api";
 import { LineupPitch } from "../components/LineupPitch";
@@ -58,6 +59,10 @@ export function LineupScreen() {
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [savePending, setSavePending] = useState(false);
   const [exportPending, setExportPending] = useState(false);
+  const [scrollHandlerTag, setScrollHandlerTag] = useState<number | null>(null);
+  const rememberScrollGesture = useCallback((gesture: NativeGesture) => {
+    setScrollHandlerTag((current) => (current === gesture.handlerTag ? current : gesture.handlerTag));
+  }, []);
 
   const load = useCallback(async () => {
     if (!session.token || !session.clubId) return;
@@ -191,9 +196,13 @@ export function LineupScreen() {
   if (loading) return <LoadingView label="Loading lineup builder…" />;
 
   return (
-    <ScrollView
+    <GestureScrollView
+      testID="lineup-screen-scroll"
       style={{ flex: 1, backgroundColor: colors.canvasSoft }}
       contentContainerStyle={styles.content}
+      delaysChildPressedState={false}
+      disallowInterruption={false}
+      onGestureUpdate_CAN_CAUSE_INFINITE_RERENDER={rememberScrollGesture}
     >
       <View style={styles.spread}>
         <View>
@@ -216,6 +225,7 @@ export function LineupScreen() {
           onSelectPlayer={(id) =>
             setSelectedPitchPlayerId((curr) => (curr === id ? null : id))
           }
+          scrollHandlerTag={scrollHandlerTag}
           onMovePlayer={onMovePlayer}
           onTapPitch={onTapPitch}
         />
@@ -226,6 +236,7 @@ export function LineupScreen() {
           label="Reset"
           kind="utility"
           compact
+          iconPlacement="leading"
           icon={<RotateCcw size={14} color={colors.ink} />}
           onPress={onResetPositions}
           style={{ flex: 1 }}
@@ -235,6 +246,7 @@ export function LineupScreen() {
           kind="utility"
           compact
           disabled={exportPending}
+          iconPlacement="leading"
           icon={<Download size={14} color={colors.ink} />}
           onPress={() => void onExportPng()}
           style={{ flex: 1 }}
@@ -242,6 +254,7 @@ export function LineupScreen() {
         <Button
           label="Save"
           compact
+          iconPlacement="leading"
           icon={<Save size={14} color={colors.onPrimary} />}
           onPress={() => void openSaveModal()}
           style={{ flex: 1 }}
@@ -369,7 +382,7 @@ export function LineupScreen() {
           })
         )}
       </ModalSheet>
-    </ScrollView>
+    </GestureScrollView>
   );
 }
 

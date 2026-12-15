@@ -5,13 +5,13 @@ import {
   BarChart,
   Cell,
   Pie,
-  Legend,
   PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { yearResultPieData, yearResultSlices, type YearResultSlice } from "./yearResults";
 
 type MonthlyBalanceDatum = { label: string; balance: number };
 
@@ -44,7 +44,17 @@ export function IncomeExpenseBarChart({ data }: { data: FlowDatum[] }) {
   );
 }
 
-const resultColors = ["#1aae39", "#8a8a8a", "#d31515"] as const;
+function YearResultTooltip({
+  active,
+  payload,
+}: {
+  active?: boolean;
+  payload?: Array<{ payload?: YearResultSlice }>;
+}) {
+  const slice = payload?.[0]?.payload;
+  if (!active || !slice) return null;
+  return <div className="year-result-tooltip">{slice.gamesLabel}</div>;
+}
 
 export function YearResultsPieChart({
   wins,
@@ -55,31 +65,39 @@ export function YearResultsPieChart({
   draws: number;
   losses: number;
 }) {
-  const data = [
-    { name: "Wins", value: wins },
-    { name: "Draws", value: draws },
-    { name: "Losses", value: losses },
-  ].filter((row) => row.value > 0);
+  const slices = yearResultSlices(wins, draws, losses);
+  const pieData = yearResultPieData(slices);
 
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <PieChart>
-        <Pie
-          data={data}
-          dataKey="value"
-          nameKey="name"
-          innerRadius="55%"
-          outerRadius="85%"
-          paddingAngle={0}
-          isAnimationActive={false}
-        >
-          {data.map((entry, index) => (
-            <Cell key={entry.name} fill={resultColors[index % resultColors.length]} />
-          ))}
-        </Pie>
-        <Tooltip />
-        <Legend verticalAlign="bottom" align="center" />
-      </PieChart>
-    </ResponsiveContainer>
+    <div className="year-result" data-testid="year-results-chart">
+      <div className="year-result-pie">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={pieData}
+              dataKey="value"
+              nameKey="name"
+              innerRadius="55%"
+              outerRadius="85%"
+              paddingAngle={0}
+              isAnimationActive={false}
+            >
+              {pieData.map((entry) => (
+                <Cell key={entry.name} fill={entry.fill} />
+              ))}
+            </Pie>
+            <Tooltip content={<YearResultTooltip />} />
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
+      <ul className="year-result-legend" aria-label="Yearly result legend">
+        {slices.map((slice) => (
+          <li key={slice.name}>
+            <span className="year-result-swatch" style={{ background: slice.fill }} />
+            {slice.name}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -13,12 +13,11 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native
 import { ApiError, api } from "../api";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
+import { DataTable } from "../heroui-adapt";
 import {
   Banner,
   Button,
-  Card,
   ConfirmDialog,
-  EmptyState,
   Field,
   ModalSheet,
   OptionChips,
@@ -186,23 +185,24 @@ export function AdminScreen() {
       {notice ? <Banner text={notice} ok /> : null}
 
       {tab === "users" ? (
-        users.length === 0 ? (
-          <EmptyState title="No users found" />
-        ) : (
-          users.map((row) => (
-            <Card key={row.id}>
-              <View style={styles.spread}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={{ color: colors.ink, fontSize: 15, fontWeight: "700" }}>{row.name}</Text>
-                  <Text style={{ color: colors.inkMuted, fontSize: 13 }}>{row.email}</Text>
-                  <Text style={{ color: colors.inkSecondary, fontSize: 12 }}>
-                    Club: {row.clubName || "—"}
-                    {row.lastLoginAt ? ` · Last login ${formatDateTime(row.lastLoginAt)}` : ""}
-                  </Text>
-                </View>
-                <Pill text={roleLabel(row.role)} tone={row.role === "admin" ? "admin" : "primary"} />
-              </View>
-              <View style={styles.row}>
+        <DataTable
+          label="Users"
+          empty="No users found"
+          columns={[
+            { key: "name", label: "Name", width: 140 },
+            { key: "email", label: "Email", width: 180 },
+            { key: "club", label: "Club", width: 140 },
+            { key: "role", label: "Role", width: 100 },
+            { key: "actions", label: "Actions", width: 96 },
+          ]}
+          rows={users.map((row) => ({
+            key: row.id,
+            cells: [
+              row.name,
+              row.email,
+              row.clubName || "—",
+              <Pill key="role" text={roleLabel(row.role)} tone={row.role === "admin" ? "admin" : "primary"} />,
+              <View key="actions" style={styles.row}>
                 <Button
                   label="Edit"
                   kind="utility"
@@ -217,56 +217,59 @@ export function AdminScreen() {
                   icon={<Trash2 size={13} color={colors.danger} />}
                   onPress={() => setDeletingUser(row)}
                 />
-              </View>
-            </Card>
-          ))
-        )
-      ) : clubs.length === 0 ? (
-        <EmptyState title="No clubs found" />
+              </View>,
+            ],
+          }))}
+        />
       ) : (
-        clubs.map((club) => (
-          <Card key={club.id}>
-            <View style={styles.spread}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ color: colors.ink, fontSize: 16, fontWeight: "700" }}>{club.name}</Text>
-                <Text style={{ color: colors.inkMuted, fontSize: 12 }}>
-                  Created {formatDateTime(club.createdAt)}
-                </Text>
-              </View>
-              {session.clubId === club.id ? <Pill text="Active" tone="success" /> : null}
-            </View>
-            <View style={styles.row}>
-              <Button
-                label="Open Club"
-                kind="utility"
-                compact
-                icon={<ArrowRight size={13} color={colors.ink} />}
-                onPress={() => {
-                  void session.setClubId(club.id);
-                  setNotice(`Switched to ${club.name}.`);
-                }}
-              />
-              <Button
-                label="Rename"
-                kind="utility"
-                compact
-                icon={<Edit2 size={13} color={colors.ink} />}
-                onPress={() => {
-                  setEditingClub(club);
-                  setClubName(club.name);
-                  setModalError(null);
-                }}
-              />
-              <Button
-                label="Delete"
-                kind="ghost"
-                compact
-                icon={<Trash2 size={13} color={colors.danger} />}
-                onPress={() => setDeletingClub(club)}
-              />
-            </View>
-          </Card>
-        ))
+        <DataTable
+          label="Clubs"
+          empty="No clubs found"
+          columns={[
+            { key: "name", label: "Club", width: 180 },
+            { key: "created", label: "Created", width: 180 },
+            { key: "status", label: "Status", width: 100 },
+            { key: "actions", label: "Actions", width: 150 },
+          ]}
+          rows={clubs.map((club) => ({
+            key: club.id,
+            cells: [
+              club.name,
+              formatDateTime(club.createdAt),
+              session.clubId === club.id ? <Pill key="active" text="Active" tone="success" /> : "–",
+              <View key="actions" style={styles.row}>
+                <Button
+                  label="Open Club"
+                  kind="utility"
+                  compact
+                  icon={<ArrowRight size={13} color={colors.ink} />}
+                  onPress={() => {
+                    void session.setClubId(club.id);
+                    setNotice(`Switched to ${club.name}.`);
+                  }}
+                />
+                <Button
+                  label="Rename"
+                  kind="utility"
+                  compact
+                  icon={<Edit2 size={13} color={colors.ink} />}
+                  onPress={() => {
+                    setEditingClub(club);
+                    setClubName(club.name);
+                    setModalError(null);
+                  }}
+                />
+                <Button
+                  label="Delete"
+                  kind="ghost"
+                  compact
+                  icon={<Trash2 size={13} color={colors.danger} />}
+                  onPress={() => setDeletingClub(club)}
+                />
+              </View>,
+            ],
+          }))}
+        />
       )}
 
       <ModalSheet

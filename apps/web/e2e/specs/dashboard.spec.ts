@@ -54,7 +54,17 @@ test.describe("Manager Dashboard", () => {
     await expect(past.locator(".score-win")).toHaveText("3–1");
     await expect(past.getByText(/\bwin\b|\bloss\b|\bdraw\b/i)).toHaveCount(0);
     await expect(page.getByText("City Rovers")).toBeVisible();
-    await expect(page.getByTestId("year-results-chart")).toBeVisible();
+    const yearResults = page.getByTestId("year-results-chart");
+    await expect(yearResults).toBeVisible();
+    await expect(yearResults.locator(".recharts-pie-sector path").first()).toBeVisible();
+    await expect(yearResults.getByRole("list", { name: "Yearly result legend" })).toBeVisible();
+    await expect(yearResults.getByText("Wins")).toBeVisible();
+    await expect(yearResults.getByText("Draws")).toBeVisible();
+    await expect(yearResults.getByText("Losses")).toBeVisible();
+    const pieBox = await yearResults.locator(".year-result-pie").boundingBox();
+    expect(pieBox?.height ?? 0).toBeGreaterThan(100);
+    await yearResults.locator(".recharts-pie-sector path").first().hover();
+    await expect(page.locator(".year-result-tooltip")).toContainText(/win game/);
 
     // Players section: player count chip next to heading, top scorer/assist/injury cards, and players table
     await expect(page.getByTestId("player-count-chip")).toBeVisible();

@@ -6,6 +6,7 @@ import { ApiError, api } from "../api";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
 import { Banner, Button, Card, Field, LoadingView } from "../ui";
+import { NumberField } from "../heroui-adapt";
 import { pickImageFile } from "../utils/files";
 
 export function ClubSettingsScreen() {
@@ -226,12 +227,12 @@ export function ClubSettingsScreen() {
           <Switch value={alertEnabled} onValueChange={setAlertEnabled} />
         </View>
         {alertEnabled ? (
-          <Field
+          <NumberField
             label="Minimum Attendance (%)"
             value={alertPercent}
-            onChangeText={setAlertPercent}
-            keyboardType="number-pad"
-            placeholder="70"
+            onChange={setAlertPercent}
+            min={1}
+            max={100}
             hint="Whole number from 1 to 100"
           />
         ) : null}

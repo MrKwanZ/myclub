@@ -9,6 +9,7 @@
     "build": "next build",
     "start": "next start --port 3000",
     "typecheck": "tsc --noEmit",
+    "test": "npm exec -w @myclub/api -- tsx --test ../../apps/web/components/charts/yearResults.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

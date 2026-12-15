@@ -1,8 +1,9 @@
 import { userInitials } from "@myclub/shared";
 import { ArrowDown, ArrowUp } from "lucide-react-native";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -91,6 +92,7 @@ export function Button({
   selected,
   compact,
   icon,
+  iconPlacement = "only",
   style,
 }: {
   label: string;
@@ -100,27 +102,44 @@ export function Button({
   selected?: boolean;
   compact?: boolean;
   icon?: ReactNode;
+  /** `only` hides the label (accessibility name kept). `leading` shows icon + label like the web app. */
+  iconPlacement?: "only" | "leading";
   style?: StyleProp<ViewStyle>;
 }) {
-  const iconOnly = Boolean(icon);
+  const { colors } = useTheme();
+  const [tipOpen, setTipOpen] = useState(false);
+  const iconOnly = Boolean(icon) && iconPlacement === "only";
   const variant =
     kind === "danger" ? "danger" : kind === "ghost" ? "ghost" : kind === "utility" && !selected ? "outline" : "primary";
   const operational = iconOnly && (kind === "primary" || kind === undefined) && !selected;
 
   return (
-    <HeroButton
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      variant={variant}
-      size={compact ? "sm" : "md"}
-      isIconOnly={iconOnly}
-      isDisabled={disabled}
-      onPress={onPress}
-      className={operational ? "bg-[#1aae39]" : undefined}
-      style={iconOnly ? stripFlex(style) : style}
-    >
-      {iconOnly ? icon : label}
-    </HeroButton>
+    <>
+      <HeroButton
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        variant={variant}
+        size={compact ? "sm" : "md"}
+        isIconOnly={iconOnly}
+        isDisabled={disabled}
+        onPress={onPress}
+        onLongPress={iconOnly ? () => setTipOpen(true) : undefined}
+        className={operational ? "bg-[#1aae39]" : undefined}
+        style={iconOnly ? stripFlex(style) : style}
+      >
+        {icon && iconPlacement === "leading" ? icon : null}
+        {iconOnly ? icon : label}
+      </HeroButton>
+      {iconOnly && tipOpen ? (
+        <Modal transparent animationType="fade" visible onRequestClose={() => setTipOpen(false)}>
+          <Pressable style={styles.tipBackdrop} onPress={() => setTipOpen(false)}>
+            <View style={[styles.tip, { backgroundColor: colors.ink }]}>
+              <Text style={[styles.tipText, { color: colors.canvas }]}>{label}</Text>
+            </View>
+          </Pressable>
+        </Modal>
+      ) : null}
+    </>
   );
 }
 
@@ -475,4 +494,7 @@ const styles = StyleSheet.create({
   modalBody: { gap: 14, paddingBottom: 8 },
   modalFooter: { flexDirection: "row", gap: 10 },
   dialogActions: { flexDirection: "row", gap: 10, marginTop: 4 },
+  tipBackdrop: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
+  tip: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, maxWidth: 240 },
+  tipText: { fontSize: 13, fontWeight: "600" },
 });
