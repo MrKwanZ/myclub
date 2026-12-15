@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   LINEUP_POSITION_Y,
   layoutLineupPlayers,
+  emptyLineupBoardMessage,
   lineupWriteSchema,
   validateLineupAddition,
   type PositionedLineupPlayer,
@@ -104,5 +105,10 @@ describe("lineup", () => {
       ],
     });
     assert.equal(twoKeepers.success, false);
+  });
+
+  it("blocks a save when the lineup board has no players", () => {
+    assert.equal(emptyLineupBoardMessage(0), "Please add player to the lineup board");
+    assert.equal(emptyLineupBoardMessage(1), null);
   });
 });

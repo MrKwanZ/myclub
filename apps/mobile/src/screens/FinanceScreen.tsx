@@ -4,18 +4,21 @@ import {
   last12MonthsIncomeExpense,
   localISODate,
   queryFinanceRows,
+  sliderCeiling,
   transactionTypes,
   transactionWriteSchema,
   type ColumnSort,
+  type FinanceFilters,
   type Transaction,
 } from "@myclub/shared";
-import { Edit2, Plus, Trash2, Upload } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Card as HeroCard, Label, SearchField, Slider, TagGroup } from "heroui-native";
+import { Edit2, SlidersHorizontal, Trash2, Upload } from "lucide-react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { ApiError, api } from "../api";
 import { DualBarChart } from "../components/Charts";
 import { CsvImportModal } from "../components/CsvImportModal";
-import { DataTable, DatePickerField, NumberField } from "../heroui-adapt";
+import { DataTable, DatePickerField, DateRangeField, NumberField } from "../heroui-adapt";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
 import {
@@ -28,9 +31,35 @@ import {
   ModalSheet,
   OptionChips,
   Pill,
-  SearchSortBar,
   SegmentedControl,
 } from "../ui";
+import { initialTransactionCount, loadMoreTransactions, shouldLoadMoreTransactions } from "./financePaging";
+
+const SORT_COLUMNS = [
+  { id: "date", label: "Date" },
+  { id: "amount", label: "Amount" },
+  { id: "item", label: "Item" },
+  { id: "type", label: "Type" },
+] as const;
+
+const emptyFilters: FinanceFilters = {
+  search: "",
+  start: null,
+  end: null,
+  item: "",
+  type: null,
+  minAmount: null,
+  notes: "",
+};
+
+function selectedId(keys: Iterable<string | number> | "all", fallback: string) {
+  if (keys === "all") return fallback;
+  return String(Array.from(keys)[0] ?? fallback);
+}
+
+function sliderNumber(value: number | number[]) {
+  return Array.isArray(value) ? (value[0] ?? 0) : value;
+}
 
 export function FinanceScreen() {
   const session = useSession();
@@ -40,9 +69,16 @@ export function FinanceScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [search, setSearch] = useState("");
-  const [typeFilter, setTypeFilter] = useState<"all" | "income" | "expense">("all");
+  const [filters, setFilters] = useState<FinanceFilters>(emptyFilters);
   const [sort, setSort] = useState<ColumnSort>({ column: "date", direction: "descending" });
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draft, setDraft] = useState<FinanceFilters>(emptyFilters);
+  const [draftSort, setDraftSort] = useState<ColumnSort>(sort);
+
+  const [visibleCount, setVisibleCount] = useState(0);
+  const [pageLoading, setPageLoading] = useState(true);
+  const pageToken = useRef(0);
+  const paging = useRef(false);
 
   const [csvOpen, setCsvOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -91,33 +127,46 @@ export function FinanceScreen() {
     [transactions],
   );
 
-  const rows = useMemo(
-    () =>
-      queryFinanceRows(
-        transactions,
-        {
-          search,
-          start: null,
-          end: null,
-          item: "",
-          type: typeFilter === "all" ? null : typeFilter,
-          minAmount: null,
-          notes: "",
-        },
-        sort,
-      ),
-    [transactions, search, typeFilter, sort],
-  );
+  const ordered = useMemo(() => queryFinanceRows(transactions, filters, sort), [transactions, filters, sort]);
 
-  function openCreate() {
-    setEditing(null);
-    setType("expense");
-    setAmount("");
-    setDate(localISODate());
-    setItem("");
-    setNotes("");
-    setFormError(null);
-    setModalOpen(true);
+  const amountCeiling = useMemo(() => {
+    const amounts = transactions.map((tx) => Number(tx.amount)).filter((value) => Number.isFinite(value));
+    return sliderCeiling(amounts, 10, 10);
+  }, [transactions]);
+
+  useEffect(() => {
+    const token = ++pageToken.current;
+    paging.current = false;
+    setPageLoading(true);
+    setVisibleCount(0);
+    const timer = setTimeout(() => {
+      if (pageToken.current !== token) return;
+      setVisibleCount(initialTransactionCount(ordered.length));
+      setPageLoading(false);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [ordered]);
+
+  function openFilters() {
+    setDraft({ ...filters });
+    setDraftSort(sort);
+    setFilterOpen(true);
+  }
+
+  function onScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+    if (paging.current || pageLoading || visibleCount >= ordered.length) return;
+    if (!shouldLoadMoreTransactions(contentOffset.y, layoutMeasurement.height, contentSize.height)) return;
+    const token = pageToken.current;
+    const total = ordered.length;
+    paging.current = true;
+    setPageLoading(true);
+    setTimeout(() => {
+      if (pageToken.current !== token) return;
+      setVisibleCount((current) => loadMoreTransactions(current, total));
+      setPageLoading(false);
+      paging.current = false;
+    }, 250);
   }
 
   function openEdit(tx: Transaction) {
@@ -132,7 +181,7 @@ export function FinanceScreen() {
   }
 
   async function onSave() {
-    if (!session.token || !session.clubId) return;
+    if (!session.token || !session.clubId || !editing) return;
     setFormError(null);
     const checked = transactionWriteSchema.safeParse({
       type,
@@ -147,11 +196,7 @@ export function FinanceScreen() {
     }
     setPending(true);
     try {
-      if (editing) {
-        await api.updateTransaction(session.token, session.clubId, editing.id, checked.data);
-      } else {
-        await api.createTransaction(session.token, session.clubId, checked.data);
-      }
+      await api.updateTransaction(session.token, session.clubId, editing.id, checked.data);
       setModalOpen(false);
       await load();
     } catch (err) {
@@ -176,18 +221,15 @@ export function FinanceScreen() {
     }
   }
 
-  function toggleSort(column: string) {
-    setSort((curr) =>
-      curr.column === column
-        ? { column, direction: curr.direction === "ascending" ? "descending" : "ascending" }
-        : { column, direction: "descending" },
-    );
-  }
+  const visibleRows = ordered.slice(0, visibleCount);
 
   return (
     <ScrollView
+      testID="finance-scroll"
       style={{ flex: 1, backgroundColor: colors.canvasSoft }}
       contentContainerStyle={styles.content}
+      scrollEventThrottle={16}
+      onScroll={onScroll}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -200,79 +242,78 @@ export function FinanceScreen() {
     >
       <View style={styles.spread}>
         <Text style={[styles.title, { color: colors.ink }]}>Finance</Text>
-        <View style={styles.row}>
-          <Button
-            label="Import"
-            kind="utility"
-            compact
-            icon={<Upload size={14} color={colors.ink} />}
-            onPress={() => setCsvOpen(true)}
-          />
-          <Button
-            label="Add"
-            compact
-            icon={<Plus size={15} color={colors.onPrimary} />}
-            onPress={openCreate}
-          />
-        </View>
+        <Button
+          label="Import"
+          kind="utility"
+          compact
+          icon={<Upload size={14} color={colors.ink} />}
+          onPress={() => setCsvOpen(true)}
+        />
       </View>
 
       {error ? <Banner text={error} /> : null}
 
-      <View style={styles.grid}>
-        <Card style={styles.metricCard}>
-          <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>Balance</Text>
-          <Text style={[styles.metricValue, { color: colors.ink }]}>
-            {formatUsdAccounting(balance) ?? "$0"}
-          </Text>
-        </Card>
-        <Card style={styles.metricCard}>
-          <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>Income</Text>
-          <Text style={[styles.metricValue, { color: colors.green }]}>
-            {formatUsdInteger(totals.income) ?? "$0"}
-          </Text>
-        </Card>
-        <Card style={styles.metricCard}>
-          <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>Expense</Text>
-          <Text style={[styles.metricValue, { color: colors.danger }]}>
-            {formatUsdInteger(totals.expense) ?? "$0"}
-          </Text>
-        </Card>
-      </View>
+      <Card>
+        <HeroCard.Description style={{ color: colors.inkMuted }}>Balance</HeroCard.Description>
+        <HeroCard.Title style={{ color: colors.ink, fontSize: 22 }}>
+          {formatUsdAccounting(balance) ?? "$0"}
+        </HeroCard.Title>
+      </Card>
+      <Card>
+        <HeroCard.Description style={{ color: colors.inkMuted }}>Income</HeroCard.Description>
+        <HeroCard.Title style={{ color: colors.green, fontSize: 22 }}>
+          {formatUsdInteger(totals.income) ?? "$0"}
+        </HeroCard.Title>
+      </Card>
+      <Card>
+        <HeroCard.Description style={{ color: colors.inkMuted }}>Expense</HeroCard.Description>
+        <HeroCard.Title style={{ color: colors.danger, fontSize: 22 }}>
+          {formatUsdInteger(totals.expense) ?? "$0"}
+        </HeroCard.Title>
+      </Card>
 
       <Card>
-        <Text style={{ color: colors.ink, fontSize: 15, fontWeight: "700" }}>
-          Last 12 Months (Income vs Expense)
-        </Text>
+        <HeroCard.Title style={{ color: colors.ink }}>Last 12 Months (Income vs Expense)</HeroCard.Title>
         <DualBarChart data={chartData} />
       </Card>
 
-      <SearchSortBar
-        search={search}
-        onSearchChange={setSearch}
-        placeholder="Search item…"
-        sortColumn={sort.column}
-        sortDirection={sort.direction}
-        onSortChange={toggleSort}
-        sortOptions={[
-          { column: "date", label: "Date" },
-          { column: "amount", label: "Amount" },
-          { column: "item", label: "Item" },
-          { column: "type", label: "Type" },
-        ]}
-      />
+      <View style={styles.tabRow}>
+        <View style={styles.flex}>
+          <SegmentedControl
+            value={filters.type ?? "all"}
+            onChange={(value) =>
+              setFilters((current) => ({ ...current, type: value === "all" ? null : value }))
+            }
+            options={[
+              { value: "all", label: "All" },
+              { value: "income", label: "Income" },
+              { value: "expense", label: "Expense" },
+            ]}
+          />
+        </View>
+        <Button
+          label="Filter"
+          kind="utility"
+          compact
+          icon={<SlidersHorizontal size={16} color={colors.ink} />}
+          onPress={openFilters}
+        />
+      </View>
 
-      <SegmentedControl
-        value={typeFilter}
-        onChange={setTypeFilter}
-        options={[
-          { value: "all", label: "All" },
-          { value: "income", label: "Income" },
-          { value: "expense", label: "Expense" },
-        ]}
-      />
+      <SearchField
+        value={filters.search}
+        onChange={(search) => setFilters((current) => ({ ...current, search }))}
+      >
+        <SearchField.Group>
+          <SearchField.SearchIcon />
+          <SearchField.Input placeholder="Search for transaction…" accessibilityLabel="Search for transaction…" />
+          <SearchField.ClearButton />
+        </SearchField.Group>
+      </SearchField>
 
-      {rows.length === 0 ? (
+      {pageLoading && visibleCount === 0 ? (
+        <Text style={{ color: colors.inkMuted, fontSize: 14 }}>Loading transactions</Text>
+      ) : ordered.length === 0 ? (
         <EmptyState title="No transactions" subtitle="Record income or expenses to track your club balance." />
       ) : (
         <DataTable
@@ -285,13 +326,13 @@ export function FinanceScreen() {
             { key: "notes", label: "Notes", width: 160 },
             { key: "actions", label: "Actions", width: 96 },
           ]}
-          rows={rows.map((tx) => ({
+          rows={visibleRows.map((tx) => ({
             key: tx.id,
             cells: [
               tx.date,
               tx.item,
               <Pill key="type" text={tx.type === "income" ? "Income" : "Expense"} tone={tx.type} />,
-              `${tx.type === "income" ? "+" : "-"}${formatUsdInteger(tx.amount) ?? tx.amount}`,
+              formatUsdInteger(tx.amount) ?? String(tx.amount),
               tx.notes || "–",
               <View key="actions" style={styles.row}>
                 <Button
@@ -315,17 +356,130 @@ export function FinanceScreen() {
       )}
 
       <ModalSheet
+        visible={filterOpen}
+        title="Filter"
+        onClose={() => setFilterOpen(false)}
+        footer={
+          <>
+            <Button label="Cancel" kind="utility" onPress={() => setFilterOpen(false)} style={styles.flex} />
+            <Button
+              label="Apply Filter"
+              onPress={() => {
+                setFilters((current) => ({ ...draft, search: current.search }));
+                setSort(draftSort);
+                setFilterOpen(false);
+              }}
+              style={styles.flex}
+            />
+          </>
+        }
+      >
+        <DateRangeField
+          label="Date"
+          start={draft.start ?? ""}
+          end={draft.end ?? ""}
+          onChange={(next) =>
+            setDraft((current) => ({
+              ...current,
+              start: next.start || null,
+              end: next.end || null,
+            }))
+          }
+        />
+        <Field
+          label="Item"
+          value={draft.item}
+          onChangeText={(itemText) => setDraft((current) => ({ ...current, item: itemText }))}
+        />
+        <View style={styles.tagBlock}>
+          <Label>Type</Label>
+          <TagGroup
+            selectionMode="single"
+            selectedKeys={new Set(draft.type ? [draft.type] : [])}
+            onSelectionChange={(keys) =>
+              setDraft((current) => ({ ...current, type: selectedId(keys, current.type ?? "") || null }))
+            }
+          >
+            <TagGroup.List>
+              <TagGroup.Item id="income">Income</TagGroup.Item>
+              <TagGroup.Item id="expense">Expense</TagGroup.Item>
+            </TagGroup.List>
+          </TagGroup>
+        </View>
+        <View style={styles.tagBlock}>
+          <Label>Amount</Label>
+          <Slider
+            value={draft.minAmount ?? 0}
+            minValue={0}
+            maxValue={amountCeiling}
+            step={10}
+            onChange={(value) => {
+              const next = sliderNumber(value);
+              setDraft((current) => ({ ...current, minAmount: next > 0 ? next : null }));
+            }}
+          >
+            <Slider.Output />
+            <Slider.Track>
+              <Slider.Fill />
+              <Slider.Thumb />
+            </Slider.Track>
+          </Slider>
+        </View>
+        <Field
+          label="Notes"
+          value={draft.notes}
+          onChangeText={(notesText) => setDraft((current) => ({ ...current, notes: notesText }))}
+        />
+        <View style={styles.tagBlock}>
+          <Label>Sort</Label>
+          <TagGroup
+            selectionMode="single"
+            selectedKeys={new Set([draftSort.column])}
+            onSelectionChange={(keys) =>
+              setDraftSort((current) => ({ ...current, column: selectedId(keys, current.column) }))
+            }
+          >
+            <TagGroup.List>
+              {SORT_COLUMNS.map((column) => (
+                <TagGroup.Item key={column.id} id={column.id}>
+                  {column.label}
+                </TagGroup.Item>
+              ))}
+            </TagGroup.List>
+          </TagGroup>
+        </View>
+        <View style={styles.tagBlock}>
+          <Label>Direction</Label>
+          <TagGroup
+            selectionMode="single"
+            selectedKeys={new Set([draftSort.direction])}
+            onSelectionChange={(keys) =>
+              setDraftSort((current) => ({
+                ...current,
+                direction: selectedId(keys, current.direction) as ColumnSort["direction"],
+              }))
+            }
+          >
+            <TagGroup.List>
+              <TagGroup.Item id="ascending">Ascending</TagGroup.Item>
+              <TagGroup.Item id="descending">Descending</TagGroup.Item>
+            </TagGroup.List>
+          </TagGroup>
+        </View>
+      </ModalSheet>
+
+      <ModalSheet
         visible={modalOpen}
-        title={editing ? "Edit Transaction" : "New Transaction"}
+        title="Edit Transaction"
         onClose={() => setModalOpen(false)}
         footer={
           <>
-            <Button label="Cancel" kind="utility" onPress={() => setModalOpen(false)} style={{ flex: 1 }} />
+            <Button label="Cancel" kind="utility" onPress={() => setModalOpen(false)} style={styles.flex} />
             <Button
               label={pending ? "Saving…" : "Save"}
               disabled={pending}
               onPress={() => void onSave()}
-              style={{ flex: 1 }}
+              style={styles.flex}
             />
           </>
         }
@@ -339,10 +493,10 @@ export function FinanceScreen() {
         />
         <Field label="Item" value={item} onChangeText={setItem} placeholder="Pitch rental" />
         <View style={styles.row}>
-          <View style={{ flex: 1 }}>
+          <View style={styles.flex}>
             <NumberField label="Amount ($)" value={amount} onChange={setAmount} min={0} decimal />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={styles.flex}>
             <DatePickerField label="Date" value={date} onChange={setDate} />
           </View>
         </View>
@@ -374,9 +528,8 @@ const styles = StyleSheet.create({
   content: { padding: 16, gap: 12, paddingBottom: 36 },
   spread: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
   row: { flexDirection: "row", gap: 8, alignItems: "center" },
+  tabRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  flex: { flex: 1 },
+  tagBlock: { gap: 8 },
   title: { fontSize: 32, fontWeight: "700", letterSpacing: -0.96 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  metricCard: { flexGrow: 1, flexBasis: "30%", gap: 4 },
-  metricLabel: { fontSize: 12, fontWeight: "600" },
-  metricValue: { fontSize: 19, fontWeight: "700" },
 });

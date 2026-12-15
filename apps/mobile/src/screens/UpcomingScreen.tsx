@@ -13,13 +13,14 @@ import {
   type PlayerSummary,
 } from "@myclub/shared";
 import { Activity, Shield, Users } from "lucide-react-native";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ApiError, api } from "../api";
 import { LineupPreviewModal } from "../components/LineupPitch";
 import { DatePickerField, DateRangeField } from "../heroui-adapt";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
+import { dashboardResultColor } from "./ManagerDashboardScreen";
 import {
   Banner,
   Button,
@@ -398,12 +399,16 @@ export function EventCard({
   pending,
   onReply,
   onPreviewLineup,
+  lineupIcon,
+  colorScore = false,
 }: {
   event: ClubEvent;
   canReply: boolean;
   pending: boolean;
   onReply: (status: PlayerReply) => void;
   onPreviewLineup?: () => void;
+  lineupIcon?: ReactNode;
+  colorScore?: boolean;
 }) {
   const { colors } = useTheme();
   const status = event.myAttendance?.status ?? "unanswered";
@@ -429,9 +434,15 @@ export function EventCard({
       {event.notes ? <Text style={{ color: colors.inkSecondary, fontSize: 13 }}>{event.notes}</Text> : null}
 
       {event.scoreFor != null && event.scoreAgainst != null ? (
-        <Text style={{ color: colors.inkMuted, fontSize: 13, fontWeight: "600" }}>
-          Score: {event.scoreFor}–{event.scoreAgainst} {event.result ? `(${event.result})` : ""}
-        </Text>
+        colorScore ? (
+          <Text style={{ color: dashboardResultColor(event.result, colors), fontSize: 16, fontWeight: "700" }}>
+            {event.scoreFor} – {event.scoreAgainst}
+          </Text>
+        ) : (
+          <Text style={{ color: colors.inkMuted, fontSize: 13, fontWeight: "600" }}>
+            Score: {event.scoreFor}–{event.scoreAgainst} {event.result ? `(${event.result})` : ""}
+          </Text>
+        )
       ) : null}
 
       {canReply ? (
@@ -488,7 +499,7 @@ export function EventCard({
             label="Lineup"
             kind="ghost"
             compact
-            icon={<Users size={14} color={colors.primary} />}
+            icon={lineupIcon ?? <Users size={14} color={colors.primary} />}
             onPress={onPreviewLineup}
           />
         ) : null}

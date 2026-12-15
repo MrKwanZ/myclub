@@ -23,46 +23,10 @@ import { imageUploadToDataUrl } from "../../common/uploads/image-upload";
 import { utcDate } from "../../dates";
 import { PrismaService } from "../../prisma/prisma.service";
 import { dashboardFor, dropFutureUnanswered, normalizeEvent } from "../../rules";
+import { findRosterImportPlan } from "./roster-import";
 
 export type ClubPatchBody = z.infer<typeof clubPatchSchema>;
 export type AnnouncementWriteBody = z.infer<typeof announcementWriteSchema>;
-
-function rosterKey({ name, shirtNumber }: RosterImportRow) {
-  return shirtNumber == null ? null : `${shirtNumber}:${name.trim().toLowerCase()}`;
-}
-
-async function findRosterImportMatches(tx: Prisma.TransactionClient, clubId: string, rows: RosterImportRow[]) {
-  const numbers = [...new Set(rows.flatMap(({ shirtNumber }) => shirtNumber == null ? [] : [shirtNumber]))];
-  const candidates = numbers.length === 0 ? [] : await tx.player.findMany({
-    where: { clubId, shirtNumber: { in: numbers } },
-    select: { id: true, name: true, shirtNumber: true, status: true },
-  });
-  const byKey = new Map<string, (RosterImportMatch & { status: string })[]>();
-  for (const { id, name, shirtNumber, status } of candidates) {
-    if (shirtNumber == null) continue;
-    const key = rosterKey({ name, shirtNumber })!;
-    const matches = byKey.get(key) ?? [];
-    matches.push({ id, name, shirtNumber, status });
-    byKey.set(key, matches);
-  }
-
-  const seen = new Set<string>();
-  const matched = new Map<RosterImportRow, RosterImportMatch & { status: string }>();
-  for (const row of rows) {
-    const key = rosterKey(row);
-    if (key === null) continue;
-    const label = `${row.name} (Shirt No.: ${row.shirtNumber})`;
-    if (seen.has(key)) throw new BadRequestException(`Keep only one CSV row for ${label}.`);
-    seen.add(key);
-    const matches = byKey.get(key);
-    if (!matches) continue;
-    if (matches.length > 1) {
-      throw new ConflictException(`More than one roster player matches ${label}. Resolve the duplicates in Roster before importing.`);
-    }
-    matched.set(row, matches[0]);
-  }
-  return matched;
-}
 
 @Injectable()
 export class ClubsService {
@@ -147,30 +111,43 @@ export class ClubsService {
   }
 
   async importClubData(clubId: string, body: ClubImport): Promise<ClubImportResult> {
-    const confirmedIds = body.confirmedPlayerIds && new Set(body.confirmedPlayerIds);
+    const players = body.players ?? [];
+    const checksRoster = players.length > 0;
     return this.prisma.$transaction(async (tx): Promise<ClubImportResult> => {
-      const players = body.players ?? [];
-      const matched = confirmedIds ? await findRosterImportMatches(tx, clubId, players) : undefined;
-      if (confirmedIds && matched) {
+      const matched = new Map<RosterImportRow, RosterImportMatch & { status: string }>();
+      if (checksRoster) {
+        const plan = await findRosterImportPlan(tx, clubId, players);
+        for (const [row, player] of plan.matches) matched.set(row, player);
         const duplicates = [...matched.values()];
-        if (confirmedIds.size === 0 && duplicates.length > 0) {
-          return { duplicatePlayers: duplicates.map(({ id, name, shirtNumber }) => ({ id, name, shirtNumber })) };
+        const confirmed = body.confirmedPlayerIds;
+        if (duplicates.length > 0 && (confirmed === undefined || confirmed.length === 0)) {
+          return {
+            duplicatePlayers: duplicates.map(({ id, name, shirtNumber }) => ({ id, name, shirtNumber })),
+          };
         }
-        if (confirmedIds.size !== duplicates.length || duplicates.some(({ id }) => !confirmedIds.has(id))) {
-          throw new ConflictException("The roster changed. Confirm again to review the current matches.");
+        if (confirmed) {
+          const confirmedIds = new Set(confirmed);
+          if (confirmedIds.size !== duplicates.length || duplicates.some(({ id }) => !confirmedIds.has(id))) {
+            throw new ConflictException("The roster changed. Confirm again to review the current matches.");
+          }
         }
-        for (const [row, player] of matched) {
-          const { name: _name, shirtNumber: _number, ...fields } = row;
-          if (Object.keys(fields).length === 0) continue;
-          await tx.player.update({
-            where: { id: player.id, clubId },
-            data: {
-              ...fields,
-              ...(fields.status && fields.status !== "injured" ? { injuryArea: "", expectedReturnDate: null } : {}),
-              ...(fields.status && fields.status !== "left" ? { leaveStart: null, leaveEnd: null } : {}),
-            },
-          });
-          if (fields.status === "left" && player.status !== "left") await dropFutureUnanswered(player.id, tx);
+        if (confirmed && confirmed.length > 0) {
+          if (plan.olderDuplicateIds.length > 0) {
+            await tx.player.deleteMany({ where: { clubId, id: { in: plan.olderDuplicateIds } } });
+          }
+          for (const [row, player] of matched) {
+            const { shirtNumber: _shirtNumber, ...fields } = row;
+            if (Object.keys(fields).length === 0) continue;
+            await tx.player.update({
+              where: { id: player.id, clubId },
+              data: {
+                ...fields,
+                ...(fields.status && fields.status !== "injured" ? { injuryArea: "", expectedReturnDate: null } : {}),
+                ...(fields.status && fields.status !== "left" ? { leaveStart: null, leaveEnd: null } : {}),
+              },
+            });
+            if (fields.status === "left" && player.status !== "left") await dropFutureUnanswered(player.id, tx);
+          }
         }
       }
 
@@ -198,7 +175,7 @@ export class ClubsService {
         };
       });
 
-      const newPlayers = players.filter((row) => !matched?.has(row));
+      const newPlayers = players.filter((row) => !matched.has(row));
       if (newPlayers.length > 0) {
         await tx.player.createMany({
           data: newPlayers.map((row) => ({
@@ -243,9 +220,12 @@ export class ClubsService {
         });
       }
       return { imported: { players: players.length, transactions: transactions.length, events: events.length } };
-    }, confirmedIds ? { isolationLevel: Prisma.TransactionIsolationLevel.Serializable } : undefined).catch((error: unknown) => {
+    }, checksRoster ? { isolationLevel: Prisma.TransactionIsolationLevel.Serializable } : undefined).catch((error: unknown) => {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
         throw new ConflictException("The roster changed. Confirm again to review the current matches.");
+      }
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new ConflictException("Shirt number is already used by another player.");
       }
       throw error;
     });

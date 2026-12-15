@@ -96,7 +96,7 @@ test.describe("Page CSV import", () => {
       "Player,Shirt No.,Position,Goals",
       "alex keeper,0,Defender,0",
       "Bea Striker,9,Midfielder,",
-      "New Keeper,0,Goalkeeper,",
+      "New Keeper,11,Goalkeeper,",
       "Alex Keeper,23,Goalkeeper,",
     ].join("\n");
     const listPlayers = async () => {
@@ -139,15 +139,16 @@ test.describe("Page CSV import", () => {
     expect(afterYes).toHaveLength(4);
     expect(afterYes).toEqual(expect.arrayContaining([
       expect.objectContaining({
-        id: keeper.id, name: "Alex Keeper", position: "Defender", goals: 0, contact: "555-0101", accountEmail: email,
+        id: keeper.id, name: "alex keeper", shirtNumber: 0, position: "Defender", goals: 0, contact: "555-0101", accountEmail: email,
       }),
-      expect.objectContaining({ id: forward.id, position: "Midfielder" }),
-      expect.objectContaining({ name: "New Keeper", shirtNumber: 0 }),
+      expect.objectContaining({ id: forward.id, position: "Midfielder", shirtNumber: 9 }),
+      expect.objectContaining({ name: "New Keeper", shirtNumber: 11 }),
       expect.objectContaining({ name: "Alex Keeper", shirtNumber: 23 }),
     ]));
+    expect(afterYes.filter((player: { shirtNumber: number | null }) => player.shirtNumber === 0)).toHaveLength(1);
   });
 
-  test("duplicate confirmation never overwrites a replacement or picks an ambiguous match", async ({ api, request }) => {
+  test("duplicate confirmation rejects a stale match and a reused shirt number", async ({ api, request }) => {
     const mgr = await api.bootstrapManagerClub("roster-stale");
     const existing = { name: "Sam Keeper", shirtNumber: 8, position: "Goalkeeper" };
     const { player } = await api.createPlayer(mgr.token, mgr.clubId, existing);
@@ -167,17 +168,28 @@ test.describe("Page CSV import", () => {
     expect(stale.status()).toBe(409);
     expect((await stale.json()).error).toContain("The roster changed");
 
-    const { player: ambiguous } = await api.createPlayer(mgr.token, mgr.clubId, existing);
-    const conflict = await submit([]);
-    expect(conflict.status()).toBe(409);
-    expect((await conflict.json()).error).toContain("More than one roster player matches");
+    const duplicateShirt = await request.post(`${url}/players`, {
+      headers,
+      data: { name: "Other Keeper", shirtNumber: existing.shirtNumber, position: "Goalkeeper" },
+    });
+    expect(duplicateShirt.status()).toBe(409);
+    expect((await duplicateShirt.json()).error).toContain("already used");
+
+    const differentName = await request.post(`${url}/import`, {
+      headers,
+      data: {
+        players: [{ name: "Other Keeper", shirtNumber: existing.shirtNumber, position: "Defender" }],
+        confirmedPlayerIds: [],
+      },
+    });
+    expect(differentName.status()).toBe(201);
+    expect(await differentName.json()).toEqual({
+      duplicatePlayers: [{ id: replacement.id, name: existing.name, shirtNumber: existing.shirtNumber }],
+    });
 
     const roster = await request.get(`${url}/players`, { headers });
     const data = await roster.json();
-    expect(data.players).toHaveLength(2);
-    expect(data.players).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: replacement.id, position: existing.position }),
-      expect.objectContaining({ id: ambiguous.id, position: existing.position }),
-    ]));
+    expect(data.players).toHaveLength(1);
+    expect(data.players[0]).toEqual(expect.objectContaining({ id: replacement.id, position: existing.position }));
   });
 });

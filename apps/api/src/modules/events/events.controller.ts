@@ -7,6 +7,7 @@ import {
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -71,6 +72,12 @@ export class EventsController {
     @Body(new ZodValidationPipe(eventPatchSchema)) body: EventPatchBody,
   ) {
     return this.eventsService.updateEvent(clubId, eventId, body);
+  }
+
+  @Delete("events/:eventId")
+  @UseGuards(ClubManagerGuard)
+  deleteEvent(@Param("clubId") clubId: string, @Param("eventId") eventId: string) {
+    return this.eventsService.deleteEvent(clubId, eventId);
   }
 
   @Put("events/:eventId/lineup")

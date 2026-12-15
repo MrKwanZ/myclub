@@ -11,15 +11,15 @@ import { ThemeProvider, useTheme } from "./src/theme";
 export default function App() {
   return (
     <GestureHandlerRootView style={styles.root}>
-      <HeroUINativeProvider>
-        <SafeAreaProvider>
+      <SafeAreaProvider>
+        <HeroUINativeProvider>
           <ThemeProvider>
             <SessionProvider>
               <RootGate />
             </SessionProvider>
           </ThemeProvider>
-        </SafeAreaProvider>
-      </HeroUINativeProvider>
+        </HeroUINativeProvider>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }

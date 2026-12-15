@@ -32,6 +32,15 @@ describe("mobile api client", () => {
     await expect(api.login({ email: "a@b.com", password: "wrong" })).rejects.toThrow("Invalid credentials");
   });
 
+  it("sends DELETE for an event", async () => {
+    mockJson({ ok: true });
+    await api.deleteEvent("tok_abc", "club_1", "event_9");
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining("/clubs/club_1/events/event_9"),
+      expect.objectContaining({ method: "DELETE" }),
+    );
+  });
+
   it("sends authorization header for club endpoints", async () => {
     mockJson({ players: [] });
     await api.players("tok_abc", "club_1");

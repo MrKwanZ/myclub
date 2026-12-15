@@ -18,6 +18,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import type { z } from "zod";
 import { playerDto, playerJson } from "../../common/mappers/dto.mappers";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
@@ -29,6 +30,32 @@ import { dropFutureUnanswered, syncPlayerAttendance } from "../../rules";
 
 export type PlayerPatchBody = z.infer<typeof playerPatchSchema>;
 export type PlayerAccountBody = z.infer<typeof playerAccountSchema>;
+
+function shirtConflict(shirtNumber: number | null | undefined) {
+  return new ConflictException(
+    shirtNumber == null
+      ? "Could not save the player."
+      : `Shirt number ${shirtNumber} is already used by another player.`,
+  );
+}
+
+async function assertShirtAvailable(
+  prisma: PrismaService,
+  clubId: string,
+  shirtNumber: number | null | undefined,
+  exceptPlayerId?: string,
+) {
+  if (shirtNumber == null) return;
+  const taken = await prisma.player.findFirst({
+    where: {
+      clubId,
+      shirtNumber,
+      ...(exceptPlayerId ? { NOT: { id: exceptPlayerId } } : {}),
+    },
+    select: { id: true },
+  });
+  if (taken) throw shirtConflict(shirtNumber);
+}
 
 @Injectable()
 export class PlayersService {
@@ -144,7 +171,10 @@ export class PlayersService {
             leaveEndIso,
           )
         : null;
-    const player = await this.prisma.player.create({
+    await assertShirtAvailable(this.prisma, clubId, body.shirtNumber);
+    let player;
+    try {
+      player = await this.prisma.player.create({
       data: {
         clubId,
         name: body.name,
@@ -173,6 +203,12 @@ export class PlayersService {
         statusBeforeLeave: onLeave ? (leavePatch?.statusBeforeLeave ?? "active") : null,
       },
     });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw shirtConflict(body.shirtNumber);
+      }
+      throw error;
+    }
     const onLeaveNow = isPlayerOnLeave({
       status: player.status,
       statusBeforeLeave: player.statusBeforeLeave,
@@ -243,7 +279,12 @@ export class PlayersService {
             : null;
     }
 
-    const player = await this.prisma.player.update({
+    if (body.shirtNumber !== undefined) {
+      await assertShirtAvailable(this.prisma, clubId, body.shirtNumber, existing.id);
+    }
+    let player;
+    try {
+      player = await this.prisma.player.update({
       where: { id: existing.id },
       data: {
         ...(body.name !== undefined ? { name: body.name } : {}),
@@ -266,6 +307,12 @@ export class PlayersService {
         statusBeforeLeave,
       },
     });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw shirtConflict(body.shirtNumber);
+      }
+      throw error;
+    }
     const onLeaveNow = isPlayerOnLeave({
       status: player.status,
       statusBeforeLeave: player.statusBeforeLeave,

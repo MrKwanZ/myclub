@@ -207,3 +207,10 @@ export const lineupWriteSchema = z
   });
 
 export type LineupWrite = z.infer<typeof lineupWriteSchema>;
+
+export const EMPTY_LINEUP_BOARD_MESSAGE = "Please add player to the lineup board";
+
+/** Returns the empty-board message when a save is attempted with no players. */
+export function emptyLineupBoardMessage(playerCount: number) {
+  return playerCount > 0 ? null : EMPTY_LINEUP_BOARD_MESSAGE;
+}

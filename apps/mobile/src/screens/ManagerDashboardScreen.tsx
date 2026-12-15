@@ -1,59 +1,79 @@
 import {
-  announcementWriteSchema,
+  canonicalPosition,
   dashboardGreeting,
+  effectivePlayerStatus,
   eventSummary,
   formatEventWhen,
   formatUsdAccounting,
   formatUsdInteger,
   injuryUpdateLabel,
   monthlyBalances,
+  playerStatusLabel,
+  queryRosterRows,
   recentTransactions,
   type Dashboard,
+  type Player,
+  type RosterFilters,
   type Transaction,
 } from "@myclub/shared";
-import { Megaphone } from "lucide-react-native";
+import { Card as HeroCard } from "heroui-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import { ApiError, api } from "../api";
+import { api } from "../api";
 import { DoughnutChart, SingleBarChart } from "../components/Charts";
 import { DataTable } from "../heroui-adapt";
 import { useSession } from "../session";
-import { useTheme } from "../theme";
-import {
-  Banner,
-  Button,
-  Card,
-  Field,
-  ModalSheet,
-  Pill,
-  SectionHeader,
-  SkeletonBlock,
-} from "../ui";
+import { useTheme, type ThemeColors as AppColors } from "../theme";
+import { Banner, Card, Pill, SegmentedControl, SkeletonBlock } from "../ui";
+
+type DashboardTab = "finance" | "fixtures" | "players";
+
+const rosterFilters: RosterFilters = {
+  search: "",
+  name: "",
+  positions: [],
+  shirtNumber: "",
+  statuses: [],
+};
+
+/** Short month for a `YYYY-MM` key, for example "Dec". */
+export function monthAxisLabel(month: string) {
+  const [year, monthNum] = month.split("-").map(Number);
+  if (!year || !monthNum) return month;
+  return new Date(year, monthNum - 1, 1).toLocaleDateString("en-US", { month: "short" });
+}
+
+/** Green for a win, grey for a draw, red for a loss. */
+export function dashboardResultColor(
+  result: string | null | undefined,
+  palette: Pick<AppColors, "green" | "danger" | "inkMuted">,
+) {
+  if (result === "win") return palette.green;
+  if (result === "loss") return palette.danger;
+  return palette.inkMuted;
+}
 
 export function ManagerDashboardScreen() {
   const session = useSession();
   const { colors } = useTheme();
   const [data, setData] = useState<Dashboard | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [players, setPlayers] = useState<Player[]>([]);
+  const [tab, setTab] = useState<DashboardTab>("finance");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  const [announceOpen, setAnnounceOpen] = useState(false);
-  const [annTitle, setAnnTitle] = useState("");
-  const [annContent, setAnnContent] = useState("");
-  const [annError, setAnnError] = useState<string | null>(null);
-  const [annPending, setAnnPending] = useState(false);
 
   const load = useCallback(async () => {
     if (!session.token || !session.clubId) return;
-    const [dash, txRes] = await Promise.all([
+    const [dash, txRes, playerRes] = await Promise.all([
       api.dashboard(session.token, session.clubId),
       api.transactions(session.token, session.clubId),
+      api.players(session.token, session.clubId),
     ]);
     setData(dash);
     setTransactions(txRes.transactions);
+    setPlayers(playerRes.players);
   }, [session.token, session.clubId]);
 
   useEffect(() => {
@@ -64,36 +84,15 @@ export function ManagerDashboardScreen() {
       .finally(() => setLoading(false));
   }, [load]);
 
-  async function publishAnnouncement() {
-    if (!session.token || !session.clubId) return;
-    setAnnError(null);
-    const checked = announcementWriteSchema.safeParse({ title: annTitle, content: annContent });
-    if (!checked.success) {
-      setAnnError(checked.error.issues[0]?.message ?? "Check your announcement.");
-      return;
-    }
-    setAnnPending(true);
-    try {
-      await api.createAnnouncement(session.token, session.clubId, checked.data);
-      setAnnTitle("");
-      setAnnContent("");
-      setAnnounceOpen(false);
-      setNotice("Announcement published to club members.");
-    } catch (err) {
-      setAnnError(err instanceof ApiError ? err.message : "Could not publish announcement.");
-    } finally {
-      setAnnPending(false);
-    }
-  }
-
   const balanceBars = useMemo(
-    () => monthlyBalances(transactions).map((p) => ({ label: p.label, value: p.balance })),
+    () => monthlyBalances(transactions).map((point) => ({ label: monthAxisLabel(point.month), value: point.balance })),
     [transactions],
   );
   const recentTx = useMemo(() => recentTransactions(transactions, 5), [transactions]);
-
-  const nextMatch = data?.incoming?.[0] ?? data?.upcoming?.[0] ?? null;
-  const latestResult = data?.pastResults?.[0] ?? null;
+  const rosterRows = useMemo(() => {
+    const rows = players.map((player) => ({ ...player, status: effectivePlayerStatus(player) }));
+    return queryRosterRows(rows, rosterFilters, { column: "shirtNumber", direction: "ascending" });
+  }, [players]);
 
   return (
     <ScrollView
@@ -111,248 +110,260 @@ export function ManagerDashboardScreen() {
         />
       }
     >
-      <View style={styles.spread}>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: colors.ink }]}>
-            {dashboardGreeting(session.user?.name ?? "")}
-          </Text>
-          <Text style={{ color: colors.inkMuted, fontSize: 14 }}>
-            {session.activeClub?.name ?? "Club Overview"}
-          </Text>
-        </View>
-        <Button
-          label="Announce"
-          kind="primary"
-          compact
-          icon={<Megaphone size={15} color={colors.onPrimary} />}
-          onPress={() => {
-            setAnnError(null);
-            setAnnounceOpen(true);
-          }}
-        />
+      <View>
+        <Text style={[styles.title, { color: colors.ink }]}>{dashboardGreeting(session.user?.name ?? "")}</Text>
+        <Text style={{ color: colors.inkMuted, fontSize: 14 }}>{session.activeClub?.name ?? "Club Overview"}</Text>
       </View>
 
       {error ? <Banner text={error} /> : null}
-      {notice ? <Banner text={notice} ok /> : null}
 
       {loading && !data ? (
         <>
+          <SkeletonBlock height={44} />
           <SkeletonBlock height={90} />
           <SkeletonBlock height={170} />
-          <SkeletonBlock height={150} />
         </>
       ) : data ? (
         <>
-          <SectionHeader title="Club Finances" subtitle="Balance & monthly trend" />
-          <View style={styles.grid}>
-            <Card style={styles.metricCard}>
-              <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>Balance</Text>
-              <Text style={[styles.metricValue, { color: colors.ink }]}>
-                {formatUsdAccounting(data.balance) ?? "$0"}
-              </Text>
-            </Card>
-            <Card style={styles.metricCard}>
-              <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>Income</Text>
-              <Text style={[styles.metricValue, { color: colors.green }]}>
-                {formatUsdInteger(data.income) ?? "$0"}
-              </Text>
-            </Card>
-            <Card style={styles.metricCard}>
-              <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>Expense</Text>
-              <Text style={[styles.metricValue, { color: colors.danger }]}>
-                {formatUsdInteger(data.expense) ?? "$0"}
-              </Text>
-            </Card>
-          </View>
-
-          <Card>
-            <Text style={[styles.cardTitle, { color: colors.ink }]}>Monthly Balance</Text>
-            <SingleBarChart data={balanceBars} />
-          </Card>
-
-          {recentTx.length > 0 ? (
-            <DataTable
-              label="Recent transactions"
-              columns={[
-                { key: "date", label: "Date", width: 120 },
-                { key: "item", label: "Item", width: 140 },
-                { key: "type", label: "Type", width: 110 },
-                { key: "amount", label: "Amount", width: 100 },
-                { key: "notes", label: "Notes", width: 160 },
-              ]}
-              rows={recentTx.map((tx) => ({
-                key: tx.id,
-                cells: [
-                  tx.date,
-                  tx.item,
-                  <Pill key="type" text={tx.type === "income" ? "Income" : "Expense"} tone={tx.type} />,
-                  `${tx.type === "income" ? "+" : "-"}${formatUsdInteger(tx.amount) ?? tx.amount}`,
-                  tx.notes || "–",
-                ],
-              }))}
-            />
+          <SegmentedControl
+            options={[
+              { value: "finance", label: "Finance" },
+              { value: "fixtures", label: "Fixtures" },
+              { value: "players", label: "Players" },
+            ]}
+            value={tab}
+            onChange={setTab}
+          />
+          {tab === "finance" ? (
+            <FinanceTab colors={colors} data={data} balanceBars={balanceBars} recentTx={recentTx} />
           ) : null}
-
-          <SectionHeader title="Fixtures & Results" />
-          <View style={styles.grid}>
-            <Card style={styles.halfCard}>
-              <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>Next Event</Text>
-              {nextMatch ? (
-                <>
-                  <Text style={{ color: colors.ink, fontWeight: "700", fontSize: 15 }}>
-                    {nextMatch.name || eventSummary(nextMatch)}
-                  </Text>
-                  <Text style={{ color: colors.inkMuted, fontSize: 12 }}>
-                    {formatEventWhen(nextMatch.date, nextMatch.startTime)}
-                  </Text>
-                  <Text style={{ color: colors.inkMuted, fontSize: 12 }}>{nextMatch.location}</Text>
-                </>
-              ) : (
-                <Text style={{ color: colors.inkMuted, fontSize: 13 }}>No upcoming events</Text>
-              )}
-            </Card>
-            <Card style={styles.halfCard}>
-              <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>Latest Result</Text>
-              {latestResult ? (
-                <>
-                  <Text style={{ color: colors.ink, fontWeight: "700", fontSize: 15 }}>
-                    {latestResult.name || eventSummary(latestResult)}
-                  </Text>
-                  <Text style={{ color: colors.inkSecondary, fontWeight: "700", fontSize: 18 }}>
-                    {latestResult.scoreFor ?? "-"} – {latestResult.scoreAgainst ?? "-"}
-                  </Text>
-                  {latestResult.result ? (
-                    <Pill text={latestResult.result.toUpperCase()} tone={latestResult.result} />
-                  ) : null}
-                </>
-              ) : (
-                <Text style={{ color: colors.inkMuted, fontSize: 13 }}>No results yet</Text>
-              )}
-            </Card>
-          </View>
-
-          <Card>
-            <Text style={[styles.cardTitle, { color: colors.ink }]}>Yearly Match Record (W / D / L)</Text>
-            <DoughnutChart
-              centerLabel="Matches"
-              segments={[
-                { label: "Wins", value: data.wins, color: colors.green },
-                { label: "Draws", value: data.draws, color: colors.warning },
-                { label: "Losses", value: data.losses, color: colors.danger },
-              ]}
-            />
-          </Card>
-
-          <SectionHeader title="Squad Highlights" />
-          <View style={styles.grid}>
-            <Card style={styles.halfCard}>
-              <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>Roster Size</Text>
-              <Text style={[styles.metricValue, { color: colors.ink }]}>{data.playerCount}</Text>
-            </Card>
-            <Card style={styles.halfCard}>
-              <Text style={[styles.metricLabel, { color: colors.inkMuted }]}>
-                Attendance ({data.attendanceWindowDays}d)
-              </Text>
-              <Text style={[styles.metricValue, { color: colors.primary }]}>
-                {data.attendanceRate != null ? `${data.attendanceRate}%` : "—"}
-              </Text>
-            </Card>
-          </View>
-
-          {data.topScorers.length > 0 || data.topAssists.length > 0 ? (
-            <View style={styles.grid}>
-              <Card style={styles.halfCard}>
-                <Text style={[styles.cardTitle, { color: colors.ink }]}>Top Scorers</Text>
-                {data.topScorers.length === 0 ? (
-                  <Text style={{ color: colors.inkMuted, fontSize: 13 }}>None yet</Text>
-                ) : (
-                  data.topScorers.map((p) => (
-                    <View key={p.id} style={styles.spread}>
-                      <Text style={{ color: colors.inkSecondary, fontSize: 13 }} numberOfLines={1}>
-                        {p.name}
-                      </Text>
-                      <Text style={{ color: colors.ink, fontWeight: "700", fontSize: 13 }}>{p.total}</Text>
-                    </View>
-                  ))
-                )}
-              </Card>
-              <Card style={styles.halfCard}>
-                <Text style={[styles.cardTitle, { color: colors.ink }]}>Top Assists</Text>
-                {data.topAssists.length === 0 ? (
-                  <Text style={{ color: colors.inkMuted, fontSize: 13 }}>None yet</Text>
-                ) : (
-                  data.topAssists.map((p) => (
-                    <View key={p.id} style={styles.spread}>
-                      <Text style={{ color: colors.inkSecondary, fontSize: 13 }} numberOfLines={1}>
-                        {p.name}
-                      </Text>
-                      <Text style={{ color: colors.ink, fontWeight: "700", fontSize: 13 }}>{p.total}</Text>
-                    </View>
-                  ))
-                )}
-              </Card>
-            </View>
-          ) : null}
-
-          {data.injured.length > 0 ? (
-            <Card>
-              <Text style={[styles.cardTitle, { color: colors.ink }]}>Injury Updates</Text>
-              {data.injured.map((item) => (
-                <Text key={item.id} style={{ color: colors.warning, fontSize: 13, fontWeight: "500" }}>
-                  • {injuryUpdateLabel(item)}
-                </Text>
-              ))}
-            </Card>
-          ) : null}
+          {tab === "fixtures" ? <FixturesTab colors={colors} data={data} /> : null}
+          {tab === "players" ? <PlayersTab colors={colors} data={data} rosterRows={rosterRows} /> : null}
         </>
       ) : null}
-
-      <ModalSheet
-        visible={announceOpen}
-        title="Publish Announcement"
-        onClose={() => setAnnounceOpen(false)}
-        footer={
-          <>
-            <Button label="Cancel" kind="utility" onPress={() => setAnnounceOpen(false)} style={{ flex: 1 }} />
-            <Button
-              label={annPending ? "Publishing…" : "Publish"}
-              disabled={annPending}
-              onPress={() => void publishAnnouncement()}
-              style={{ flex: 1 }}
-            />
-          </>
-        }
-      >
-        {annError ? <Banner text={annError} /> : null}
-        <Field label="Title" value={annTitle} onChangeText={setAnnTitle} placeholder="Matchday Reminder" />
-        <Field
-          label="Message"
-          value={annContent}
-          onChangeText={setAnnContent}
-          multiline
-          placeholder="Arrive 30 minutes before kickoff with home kit."
-        />
-      </ModalSheet>
     </ScrollView>
   );
 }
 
+function FinanceTab({
+  colors,
+  data,
+  balanceBars,
+  recentTx,
+}: {
+  colors: AppColors;
+  data: Dashboard;
+  balanceBars: Array<{ label: string; value: number }>;
+  recentTx: Transaction[];
+}) {
+  return (
+    <View style={styles.stack}>
+      <MetricCard label="Balance" value={formatUsdAccounting(data.balance) ?? "$0"} valueColor={colors.ink} />
+      <MetricCard label="Income" value={formatUsdInteger(data.income) ?? "$0"} valueColor={colors.green} />
+      <MetricCard label="Expense" value={formatUsdInteger(data.expense) ?? "$0"} valueColor={colors.danger} />
+      <Card>
+        <HeroCard.Title style={{ color: colors.ink }}>Monthly Balance</HeroCard.Title>
+        <SingleBarChart data={balanceBars} />
+      </Card>
+      <DataTable
+        label="Recent transactions"
+        empty="No transactions yet."
+        columns={[
+          { key: "date", label: "Date", width: 120 },
+          { key: "item", label: "Item", width: 140 },
+          { key: "type", label: "Type", width: 110 },
+          { key: "amount", label: "Amount", width: 100 },
+          { key: "notes", label: "Notes", width: 160 },
+        ]}
+        rows={recentTx.map((tx) => ({
+          key: tx.id,
+          cells: [
+            tx.date,
+            tx.item,
+            <Pill key="type" text={tx.type === "income" ? "Income" : "Expense"} tone={tx.type} />,
+            formatUsdInteger(tx.amount) ?? tx.amount,
+            tx.notes || "–",
+          ],
+        }))}
+      />
+    </View>
+  );
+}
+
+function FixturesTab({ colors, data }: { colors: AppColors; data: Dashboard }) {
+  const nextMatch = data.incoming[0] ?? data.upcoming[0] ?? null;
+  const latestResult = data.pastResults[0] ?? null;
+  const scoreColor = latestResult ? dashboardResultColor(latestResult.result, colors) : colors.inkMuted;
+
+  return (
+    <View style={styles.stack}>
+      <Card>
+        <HeroCard.Title style={{ color: colors.ink }}>Incoming event</HeroCard.Title>
+        {nextMatch ? (
+          <>
+            <Text style={{ color: colors.ink, fontWeight: "700", fontSize: 15 }}>
+              {nextMatch.name || eventSummary(nextMatch)}
+            </Text>
+            <Text style={{ color: colors.inkMuted, fontSize: 13 }}>
+              {formatEventWhen(nextMatch.date, nextMatch.startTime)}
+            </Text>
+            <Text style={{ color: colors.inkMuted, fontSize: 13 }}>{nextMatch.location}</Text>
+          </>
+        ) : (
+          <Text style={{ color: colors.inkMuted, fontSize: 13 }}>No upcoming events</Text>
+        )}
+      </Card>
+      <Card>
+        <HeroCard.Title style={{ color: colors.ink }}>Latest result</HeroCard.Title>
+        {latestResult ? (
+          <>
+            <Text style={{ color: colors.ink, fontWeight: "700", fontSize: 15 }}>
+              {latestResult.name || eventSummary(latestResult)}
+            </Text>
+            <Text
+              accessibilityLabel={`Score ${latestResult.scoreFor ?? "-"} to ${latestResult.scoreAgainst ?? "-"}, ${latestResult.result ?? "draw"}`}
+              style={{ color: scoreColor, fontWeight: "700", fontSize: 22 }}
+            >
+              {latestResult.scoreFor ?? "-"} – {latestResult.scoreAgainst ?? "-"}
+            </Text>
+          </>
+        ) : (
+          <Text style={{ color: colors.inkMuted, fontSize: 13 }}>No results yet</Text>
+        )}
+      </Card>
+      <Card>
+        <HeroCard.Title style={{ color: colors.ink }}>Yearly result</HeroCard.Title>
+        <DoughnutChart
+          centerLabel="Matches"
+          segments={[
+            { label: "Wins", value: data.wins, color: colors.green },
+            { label: "Draws", value: data.draws, color: colors.warning },
+            { label: "Losses", value: data.losses, color: colors.danger },
+          ]}
+        />
+      </Card>
+    </View>
+  );
+}
+
+function PlayersTab({
+  colors,
+  data,
+  rosterRows,
+}: {
+  colors: AppColors;
+  data: Dashboard;
+  rosterRows: Player[];
+}) {
+  return (
+    <View style={styles.stack}>
+      <DataTable
+        label="Roster"
+        empty="No players yet."
+        columns={[
+          { key: "name", label: "Player", width: 150 },
+          { key: "position", label: "Position", width: 120 },
+          { key: "shirt", label: "No.", width: 72 },
+          { key: "status", label: "Status", width: 110 },
+          { key: "attendance", label: "Attendance", width: 140 },
+        ]}
+        rows={rosterRows.map((player) => ({
+          key: player.id,
+          cells: [
+            player.name,
+            canonicalPosition(player.position) || "–",
+            player.shirtNumber ?? "–",
+            <Pill key="status" text={playerStatusLabel(player.status)} tone={player.status} />,
+            player.recentAttendance && player.recentAttendance.length > 0 ? (
+              <View key="marks" style={styles.formRow}>
+                {player.recentAttendance.map((mark, index) => (
+                  <Pill key={index} text={mark} tone={mark === "S" ? "success" : "danger"} />
+                ))}
+              </View>
+            ) : (
+              "–"
+            ),
+          ],
+        }))}
+      />
+      <StatCard
+        title="Top scorers"
+        empty="No goals recorded yet."
+        rows={data.topScorers}
+        unit="goals"
+        colors={colors}
+      />
+      <StatCard
+        title="Top assists"
+        empty="No assists recorded yet."
+        rows={data.topAssists}
+        unit="assists"
+        colors={colors}
+      />
+      <Card>
+        <HeroCard.Title style={{ color: colors.ink }}>Injury updates</HeroCard.Title>
+        {data.injured.length === 0 ? (
+          <Text style={{ color: colors.inkMuted, fontSize: 13 }}>No injured players.</Text>
+        ) : (
+          data.injured.map((item) => (
+            <Text key={item.id} style={{ color: colors.inkSecondary, fontSize: 14 }}>
+              {injuryUpdateLabel(item)}
+            </Text>
+          ))
+        )}
+      </Card>
+    </View>
+  );
+}
+
+function MetricCard({ label, value, valueColor }: { label: string; value: string; valueColor: string }) {
+  const { colors } = useTheme();
+  return (
+    <Card>
+      <HeroCard.Description style={{ color: colors.inkMuted }}>{label}</HeroCard.Description>
+      <HeroCard.Title style={{ color: valueColor, fontSize: 22 }}>{value}</HeroCard.Title>
+    </Card>
+  );
+}
+
+function StatCard({
+  title,
+  empty,
+  rows,
+  unit,
+  colors,
+}: {
+  title: string;
+  empty: string;
+  rows: Array<{ id: string; name: string; total: number }>;
+  unit: string;
+  colors: AppColors;
+}) {
+  return (
+    <Card>
+      <HeroCard.Title style={{ color: colors.ink }}>{title}</HeroCard.Title>
+      {rows.length === 0 ? (
+        <Text style={{ color: colors.inkMuted, fontSize: 13 }}>{empty}</Text>
+      ) : (
+        rows.map((row) => (
+          <View key={row.id} style={styles.spread}>
+            <Text style={{ color: colors.inkSecondary, fontSize: 15, flex: 1 }} numberOfLines={1}>
+              {row.name}
+            </Text>
+            <Text style={{ color: colors.ink, fontWeight: "700", fontSize: 15 }}>
+              {row.total} {unit}
+            </Text>
+          </View>
+        ))
+      )}
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 14, paddingBottom: 36 },
+  content: { padding: 16, gap: 16, paddingBottom: 36 },
+  stack: { gap: 12 },
   spread: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
   title: { fontSize: 32, fontWeight: "700", letterSpacing: -0.96 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  metricCard: { flexGrow: 1, flexBasis: "30%", gap: 4 },
-  halfCard: { flexGrow: 1, flexBasis: "46%", gap: 6 },
-  metricLabel: { fontSize: 12, fontWeight: "600" },
-  metricValue: { fontSize: 20, fontWeight: "700" },
-  cardTitle: { fontSize: 15, fontWeight: "700" },
-  listRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    gap: 8,
-  },
+  formRow: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
 });

@@ -29,7 +29,7 @@ import {
   type ClubEvent,
   type EventType,
 } from "@myclub/shared";
-import { CalendarPlus, Clock, Pencil } from "lucide-react";
+import { CalendarPlus, Clock, Pencil, Trash2 } from "lucide-react";
 import {
   Button,
   Calendar,
@@ -723,6 +723,7 @@ function DayEvent({
     Partial<Record<"name" | "startTime" | "location" | "opponent" | "scoreFor" | "scoreAgainst" | "notes", string>>
   >({});
   const [pending, setPending] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const isMatch = event.type === "match";
   const scoresClosed = isMatch && event.date > localISODate();
 
@@ -862,6 +863,20 @@ function DayEvent({
     }
   }
 
+  async function onDelete() {
+    if (!session.token || !session.clubId) return;
+    setPending(true);
+    try {
+      await api.deleteEvent(session.token, session.clubId, event.id);
+      setConfirmDelete(false);
+      await onSaved();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Could not delete the event.");
+    } finally {
+      setPending(false);
+    }
+  }
+
   const withOpponent = event.type === "match" || event.type === "friendly";
 
   return (
@@ -891,6 +906,9 @@ function DayEvent({
           <ShowLineupButton event={event} />
           <Button isIconOnly aria-label="Edit" variant="secondary" onPress={() => setOpen(true)}>
             <Pencil size={16} />
+          </Button>
+          <Button variant="ghost" className="button-danger-ghost" onPress={() => setConfirmDelete(true)}>
+            <Trash2 size={16} />
           </Button>
         </div>
       </div>
@@ -1050,6 +1068,27 @@ function DayEvent({
                 </div>
               </Form>
             </Modal.Body>
+          </Modal.Dialog>
+        </ResponsiveModalContainer>
+      </Modal.Backdrop>
+      <Modal.Backdrop isOpen={confirmDelete} onOpenChange={(isOpen) => { if (!isOpen) setConfirmDelete(false); }}>
+        <ResponsiveModalContainer>
+          <Modal.Dialog>
+            <Modal.CloseTrigger />
+            <Modal.Header>
+              <Modal.Heading>Delete event</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body>
+              <p>Delete {event.name || "this event"}? This cannot be undone.</p>
+            </Modal.Body>
+            <Modal.Footer>
+              <Button variant="secondary" slot="close">
+                Cancel
+              </Button>
+              <Button variant="danger" isDisabled={pending} onPress={() => void onDelete()}>
+                {pending ? "Deleting…" : "Delete"}
+              </Button>
+            </Modal.Footer>
           </Modal.Dialog>
         </ResponsiveModalContainer>
       </Modal.Backdrop>

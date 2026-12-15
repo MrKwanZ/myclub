@@ -4,7 +4,8 @@ import {
   monthBounds,
   type ClubEvent,
 } from "@myclub/shared";
-import { useEffect, useState } from "react";
+import { RectangleCircle } from "lucide-react-native";
+import { useCallback, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { ApiError, api } from "../api";
 import { LineupPreviewModal } from "../components/LineupPitch";
@@ -12,6 +13,7 @@ import { MonthCalendar } from "../heroui-adapt";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
 import { Banner, EmptyState } from "../ui";
+import { useCalendarRefocus } from "./calendarFocus";
 import { EventCard, type PlayerReply } from "./UpcomingScreen";
 
 export function CalendarScreen({ initialDate }: { initialDate?: string }) {
@@ -31,6 +33,15 @@ export function CalendarScreen({ initialDate }: { initialDate?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [previewEvent, setPreviewEvent] = useState<ClubEvent | null>(null);
+
+  const resetCalendar = useCallback(
+    (selection: { year: number; monthIndex: number; selected: string }) => {
+      setCursor({ year: selection.year, monthIndex: selection.monthIndex });
+      setSelected(selection.selected);
+    },
+    [],
+  );
+  useCalendarRefocus(resetCalendar);
 
   useEffect(() => {
     if (initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate)) {
@@ -123,6 +134,8 @@ export function CalendarScreen({ initialDate }: { initialDate?: string }) {
             pending={pendingId === event.id}
             onReply={(status) => void reply(event.id, status)}
             onPreviewLineup={event.lineup ? () => setPreviewEvent(event) : undefined}
+            lineupIcon={<RectangleCircle size={14} color={colors.primary} />}
+            colorScore
           />
         ))
       )}

@@ -212,6 +212,9 @@ export const api = {
   updateEvent(token: string, clubId: string, eventId: string, body: Partial<EventWrite>) {
     return request<{ event: ClubEvent }>(`/clubs/${clubId}/events/${eventId}`, { method: "PATCH", token, body });
   },
+  deleteEvent(token: string, clubId: string, eventId: string) {
+    return request<{ ok: true }>(`/clubs/${clubId}/events/${eventId}`, { method: "DELETE", token });
+  },
   saveEventLineup(token: string, clubId: string, eventId: string, body: LineupWrite) {
     return request<{ event: ClubEvent }>(`/clubs/${clubId}/events/${eventId}/lineup`, {
       method: "PUT",

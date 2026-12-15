@@ -33,14 +33,22 @@ test.describe("Manager Dashboard", () => {
     const sectionHeadings = await page.locator("section.dash-section h2").allTextContents();
     expect(sectionHeadings).toEqual(["Finance", "Fixtures & Results", "Players"]);
 
-    // Finance section: 3 cards, monthly balance bar chart, and recent 5 transactions table
+    // Finance section: 3 cards, monthly balance bar chart, and 12-month income/expense line chart
     await expect(page.locator(".dash-figure", { hasText: "$380" })).toBeVisible();
     await expect(page.locator(".dash-figure", { hasText: "$500" })).toBeVisible();
     await expect(page.locator(".dash-figure", { hasText: "$120" })).toBeVisible();
     await expect(page.getByTestId("monthly-balance-chart")).toBeVisible();
-    const txTable = page.getByRole("grid", { name: "Recent transactions" });
-    await expect(txTable).toBeVisible();
-    expect(await txTable.locator("tbody tr").count()).toBeLessThanOrEqual(5);
+    const trend = page.getByTestId("income-expense-trend-chart");
+    await expect(trend).toBeVisible();
+    await expect(trend.getByRole("list", { name: "Income and expense legend" })).toBeVisible();
+    await expect(trend.getByText("Income")).toBeVisible();
+    await expect(trend.getByText("Expense")).toBeVisible();
+    await expect(trend.locator(".recharts-line-curve")).toHaveCount(2);
+    const strokes = await trend.locator(".recharts-line-curve").evaluateAll((paths) =>
+      paths.map((path) => path.getAttribute("stroke")),
+    );
+    expect(strokes).toEqual(["#1aae39", "#793400"]);
+    await expect(page.getByRole("grid", { name: "Recent transactions" })).toHaveCount(0);
 
     // Fixtures & Results section: incoming game shows opponent instead of venue, past results shows 1, Year Results doughnut chart
     await expect(page.getByText("下一場賽事")).toBeVisible();

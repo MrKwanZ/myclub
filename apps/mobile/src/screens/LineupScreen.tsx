@@ -2,19 +2,19 @@ import {
   canonicalPosition,
   eventSummary,
   formatEventWhen,
-  layoutLineupPlayers,
+  emptyLineupBoardMessage,
   LINEUP_MAX_PLAYERS,
   lineupWriteSchema,
-  normalizeLineupPosition,
-  validateLineupAddition,
   type ClubEvent,
   type Player,
   type PositionedLineupPlayer,
 } from "@myclub/shared";
+import { useFocusEffect } from "@react-navigation/native";
 import * as Sharing from "expo-sharing";
-import { Download, RotateCcw, Save } from "lucide-react-native";
+import { ListGroup, Menu } from "heroui-native";
+import { Calendar, Check, Image as ImageIcon, RotateCcw, Save, SlidersHorizontal } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ScrollView as GestureScrollView, type NativeGesture } from "react-native-gesture-handler";
 import ViewShot, { type ViewShotRef } from "react-native-view-shot";
 import { ApiError, api } from "../api";
@@ -25,11 +25,18 @@ import {
   Banner,
   Button,
   Card,
+  ConfirmDialog,
   EmptyState,
   LoadingView,
   ModalSheet,
   Pill,
 } from "../ui";
+import {
+  initialLineupBoard,
+  lineupPlayerListMaxHeight,
+  lineupResetsOnFocus,
+  selectLineupPlayers,
+} from "./lineupBoard";
 
 function sortRosterPlayers(a: Player, b: Player) {
   if (a.shirtNumber == null && b.shirtNumber != null) return 1;
@@ -43,7 +50,9 @@ function sortRosterPlayers(a: Player, b: Player) {
 export function LineupScreen() {
   const session = useSession();
   const { colors } = useTheme();
+  const { height: windowHeight } = useWindowDimensions();
   const pitchShotRef = useRef<ViewShotRef | null>(null);
+  const hasFocused = useRef(false);
 
   const [players, setPlayers] = useState<Player[]>([]);
   const [jerseys, setJerseys] = useState<string[]>([]);
@@ -53,6 +62,8 @@ export function LineupScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
 
   const [saveOpen, setSaveOpen] = useState(false);
   const [matches, setMatches] = useState<ClubEvent[]>([]);
@@ -63,6 +74,25 @@ export function LineupScreen() {
   const rememberScrollGesture = useCallback((gesture: NativeGesture) => {
     setScrollHandlerTag((current) => (current === gesture.handlerTag ? current : gesture.handlerTag));
   }, []);
+
+  const clearBoard = useCallback(() => {
+    const initial = initialLineupBoard();
+    setLineupPlayers(initial.lineupPlayers);
+    setSelectedJersey(initial.selectedJersey);
+    setSelectedPitchPlayerId(initial.selectedPitchPlayerId);
+    setError(null);
+    setNotice(null);
+    setSaveOpen(false);
+    setOptionsOpen(false);
+    setResetOpen(false);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (lineupResetsOnFocus(hasFocused.current)) clearBoard();
+      hasFocused.current = true;
+    }, [clearBoard]),
+  );
 
   const load = useCallback(async () => {
     if (!session.token || !session.clubId) return;
@@ -84,32 +114,21 @@ export function LineupScreen() {
 
   const selectedIds = useMemo(() => new Set(lineupPlayers.map((p) => p.playerId)), [lineupPlayers]);
 
-  function togglePlayer(player: Player) {
-    setError(null);
+  function onPlayerSelectionChange(nextIds: string[]) {
     setNotice(null);
-    if (selectedIds.has(player.id)) {
-      const next = lineupPlayers.filter((p) => p.playerId !== player.id);
-      if (selectedPitchPlayerId === player.id) setSelectedPitchPlayerId(null);
-      setLineupPlayers(layoutLineupPlayers(next));
-      return;
+    const result = selectLineupPlayers(players, lineupPlayers, nextIds);
+    setError(result.error);
+    setLineupPlayers(result.players);
+    if (selectedPitchPlayerId && !result.players.some((item) => item.playerId === selectedPitchPlayerId)) {
+      setSelectedPitchPlayerId(null);
     }
+  }
 
-    const err = validateLineupAddition(lineupPlayers, player);
-    if (err) {
-      setError(err);
-      return;
-    }
-
-    const added: PositionedLineupPlayer = {
-      playerId: player.id,
-      name: player.name,
-      shirtNumber: player.shirtNumber,
-      position: normalizeLineupPosition(player.position),
-      x: 50,
-      y: 50,
-      dragged: false,
-    };
-    setLineupPlayers(layoutLineupPlayers([...lineupPlayers, added]));
+  function toggleListedPlayer(playerId: string) {
+    const next = new Set(selectedIds);
+    if (next.has(playerId)) next.delete(playerId);
+    else next.add(playerId);
+    onPlayerSelectionChange([...next]);
   }
 
   function onMovePlayer(playerId: string, x: number, y: number) {
@@ -123,19 +142,21 @@ export function LineupScreen() {
     onMovePlayer(selectedPitchPlayerId, x, y);
   }
 
-  function onResetPositions() {
-    setError(null);
+  function confirmReset() {
+    setLineupPlayers([]);
     setSelectedPitchPlayerId(null);
-    setLineupPlayers((curr) => layoutLineupPlayers(curr.map((p) => ({ ...p, dragged: false }))));
+    setError(null);
+    setResetOpen(false);
   }
 
   async function onExportPng() {
-    setError(null);
     setNotice(null);
-    if (lineupPlayers.length === 0) {
-      setError("Select at least one player before exporting.");
+    const emptyBoard = emptyLineupBoardMessage(lineupPlayers.length);
+    if (emptyBoard) {
+      setError(emptyBoard);
       return;
     }
+    setError(null);
     setExportPending(true);
     try {
       const uri = await pitchShotRef.current?.capture?.();
@@ -155,6 +176,11 @@ export function LineupScreen() {
 
   async function openSaveModal() {
     if (!session.token || !session.clubId) return;
+    const emptyBoard = emptyLineupBoardMessage(lineupPlayers.length);
+    if (emptyBoard) {
+      setError(emptyBoard);
+      return;
+    }
     setError(null);
     const checked = lineupWriteSchema.safeParse({
       jerseyUrl: selectedJersey,
@@ -184,7 +210,7 @@ export function LineupScreen() {
     setSavePending(true);
     try {
       await api.saveEventLineup(session.token, session.clubId, selectedMatchId, payload);
-      setSaveOpen(false);
+      clearBoard();
       setNotice("Lineup saved to matchday event.");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not save lineup.");
@@ -194,6 +220,8 @@ export function LineupScreen() {
   }
 
   if (loading) return <LoadingView label="Loading lineup builder…" />;
+
+  const listMaxHeight = lineupPlayerListMaxHeight(windowHeight);
 
   return (
     <GestureScrollView
@@ -205,15 +233,22 @@ export function LineupScreen() {
       onGestureUpdate_CAN_CAUSE_INFINITE_RERENDER={rememberScrollGesture}
     >
       <View style={styles.spread}>
-        <View>
+        <View style={styles.flex}>
           <Text style={[styles.title, { color: colors.ink }]}>Lineup Builder</Text>
           <Text style={{ color: colors.inkMuted, fontSize: 13 }}>
             {lineupPlayers.length}/{LINEUP_MAX_PLAYERS} selected · Drag players or tap player then tap pitch
           </Text>
         </View>
+        <Button
+          label="Lineup options"
+          kind="utility"
+          compact
+          icon={<SlidersHorizontal size={16} color={colors.ink} />}
+          onPress={() => setOptionsOpen(true)}
+        />
       </View>
 
-      {error ? <Banner text={error} /> : null}
+      {error && !optionsOpen ? <Banner text={error} /> : null}
       {notice ? <Banner text={notice} ok /> : null}
 
       <ViewShot ref={pitchShotRef} options={{ format: "png", quality: 1 }}>
@@ -232,41 +267,74 @@ export function LineupScreen() {
       </ViewShot>
 
       <View style={styles.row}>
-        <Button
-          label="Reset"
-          kind="utility"
-          compact
-          iconPlacement="leading"
-          icon={<RotateCcw size={14} color={colors.ink} />}
-          onPress={onResetPositions}
-          style={{ flex: 1 }}
-        />
-        <Button
-          label={exportPending ? "Exporting…" : "Export PNG"}
-          kind="utility"
-          compact
-          disabled={exportPending}
-          iconPlacement="leading"
-          icon={<Download size={14} color={colors.ink} />}
-          onPress={() => void onExportPng()}
-          style={{ flex: 1 }}
-        />
-        <Button
-          label="Save"
-          compact
-          iconPlacement="leading"
-          icon={<Save size={14} color={colors.onPrimary} />}
-          onPress={() => void openSaveModal()}
-          style={{ flex: 1 }}
-        />
+        <View style={styles.actionSlot}>
+          <Button
+            label="Reset"
+            kind="utility"
+            compact
+            iconPlacement="leading"
+            icon={<RotateCcw size={14} color={colors.ink} />}
+            onPress={() => setResetOpen(true)}
+            style={styles.actionButton}
+          />
+        </View>
+        <View style={styles.actionSlot}>
+          <Menu style={styles.actionButton}>
+            <Menu.Trigger asChild>
+              <Button
+                label="Save"
+                compact
+                iconPlacement="leading"
+                icon={<Save size={14} color={colors.onPrimary} />}
+                onPress={() => undefined}
+                style={styles.actionButton}
+              />
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Overlay />
+              <Menu.Content
+                presentation="popover"
+                placement="top"
+                avoidCollisions={false}
+                width={280}
+                accessibilityLabel="Save lineup"
+              >
+              <Menu.Item accessibilityLabel="As matchday lineup" onPress={() => void openSaveModal()}>
+                <Calendar size={16} color={colors.ink} />
+                <Menu.ItemTitle>As matchday lineup</Menu.ItemTitle>
+              </Menu.Item>
+              <Menu.Item
+                accessibilityLabel="As image"
+                onPress={() => void onExportPng()}
+                isDisabled={exportPending}
+              >
+                <ImageIcon size={16} color={colors.ink} />
+                <Menu.ItemTitle>{exportPending ? "Saving image…" : "As image"}</Menu.ItemTitle>
+              </Menu.Item>
+            </Menu.Content>
+            </Menu.Portal>
+          </Menu>
+        </View>
       </View>
 
-      {jerseys.length > 0 ? (
-        <Card>
-          <Text style={{ color: colors.ink, fontSize: 14, fontWeight: "700" }}>Club Jersey</Text>
+      <ModalSheet
+        visible={optionsOpen}
+        placement="bottom"
+        title="Jersey and players"
+        onClose={() => setOptionsOpen(false)}
+        footer={
+          <Button label="Done" onPress={() => setOptionsOpen(false)} style={{ flex: 1 }} />
+        }
+      >
+        <Text style={{ color: colors.ink, fontSize: 14, fontWeight: "700" }}>Jersey</Text>
+        {jerseys.length === 0 ? (
+          <Text style={{ color: colors.inkMuted, fontSize: 13 }}>No jerseys uploaded yet.</Text>
+        ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.jerseyRow}>
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel="Default"
+              accessibilityState={{ selected: selectedJersey == null }}
               onPress={() => setSelectedJersey(null)}
               style={[
                 styles.jerseyOpt,
@@ -282,7 +350,9 @@ export function LineupScreen() {
               <Pressable
                 key={`j-${idx}`}
                 accessibilityRole="button"
-                onPress={() => setSelectedJersey(uri)}
+                accessibilityLabel={`Jersey ${idx + 1}`}
+                accessibilityState={{ selected: selectedJersey === uri }}
+                onPress={() => setSelectedJersey((current) => (current === uri ? null : uri))}
                 style={[
                   styles.jerseyOpt,
                   {
@@ -295,46 +365,57 @@ export function LineupScreen() {
               </Pressable>
             ))}
           </ScrollView>
-        </Card>
-      ) : null}
-
-      <Card>
-        <Text style={{ color: colors.ink, fontSize: 15, fontWeight: "700" }}>
-          Select Squad Players ({lineupPlayers.length}/{LINEUP_MAX_PLAYERS})
-        </Text>
-        {players.length === 0 ? (
-          <EmptyState title="No players available" subtitle="Add players in Roster first." />
-        ) : (
-          players.map((player) => {
-            const active = selectedIds.has(player.id);
-            return (
-              <Pressable
-                key={player.id}
-                accessibilityRole="button"
-                onPress={() => togglePlayer(player)}
-                style={[
-                  styles.playerRow,
-                  {
-                    backgroundColor: active ? colors.primarySoft : colors.canvas,
-                    borderColor: active ? colors.primary : colors.hairline,
-                  },
-                ]}
-              >
-                <Text style={{ color: colors.ink, fontWeight: "700", width: 36 }}>
-                  {player.shirtNumber != null ? `#${player.shirtNumber}` : "—"}
-                </Text>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.ink, fontWeight: "600", fontSize: 14 }}>{player.name}</Text>
-                  <Text style={{ color: colors.inkMuted, fontSize: 12 }}>
-                    {canonicalPosition(player.position) || "Midfielder"}
-                  </Text>
-                </View>
-                <Pill text={active ? "Selected" : "Add"} tone={active ? "primary" : undefined} />
-              </Pressable>
-            );
-          })
         )}
-      </Card>
+
+        <Text style={{ color: colors.ink, fontSize: 14, fontWeight: "700" }}>Player</Text>
+        {error ? <Banner text={error} /> : null}
+        {players.length === 0 ? (
+          <EmptyState title="No players in the club yet." subtitle="Add players in Roster first." />
+        ) : (
+          <ScrollView
+            style={{ maxHeight: listMaxHeight }}
+            accessibilityLabel="Player"
+            nestedScrollEnabled
+          >
+            <ListGroup
+              accessibilityLabel="Player"
+              style={error ? { borderColor: colors.danger, borderWidth: 1, borderRadius: 12 } : undefined}
+            >
+              {players.map((player) => {
+                const selected = selectedIds.has(player.id);
+                const label = `${player.shirtNumber != null ? `#${player.shirtNumber} ` : ""}${player.name}`;
+                return (
+                  <ListGroup.Item
+                    key={player.id}
+                    accessibilityLabel={player.name}
+                    accessibilityState={{ selected }}
+                    onPress={() => toggleListedPlayer(player.id)}
+                  >
+                    <ListGroup.ItemContent>
+                      <ListGroup.ItemTitle>{label}</ListGroup.ItemTitle>
+                      <ListGroup.ItemDescription>
+                        {canonicalPosition(player.position) || "Midfielder"}
+                      </ListGroup.ItemDescription>
+                    </ListGroup.ItemContent>
+                    <ListGroup.ItemSuffix>
+                      {selected ? <Check size={16} color={colors.primary} /> : null}
+                    </ListGroup.ItemSuffix>
+                  </ListGroup.Item>
+                );
+              })}
+            </ListGroup>
+          </ScrollView>
+        )}
+      </ModalSheet>
+
+      <ConfirmDialog
+        visible={resetOpen}
+        title="Reset lineup"
+        message="Remove every player from the board and clear the player list?"
+        confirmLabel="Clear the board"
+        onConfirm={confirmReset}
+        onCancel={() => setResetOpen(false)}
+      />
 
       <ModalSheet
         visible={saveOpen}
@@ -388,8 +469,11 @@ export function LineupScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 12, paddingBottom: 36 },
+  flex: { flex: 1 },
   spread: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
-  row: { flexDirection: "row", gap: 8 },
+  row: { flexDirection: "row", gap: 8, alignItems: "stretch" },
+  actionSlot: { flex: 1 },
+  actionButton: { width: "100%" },
   title: { fontSize: 32, fontWeight: "700", letterSpacing: -0.96 },
   jerseyRow: { gap: 10 },
   jerseyOpt: {
@@ -402,13 +486,5 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   jerseyImg: { width: "100%", height: "100%" },
-  playerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 9,
-    borderWidth: 1,
-    borderRadius: 10,
-  },
 });
+

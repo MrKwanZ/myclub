@@ -66,6 +66,7 @@ jest.mock("heroui-native", () => {
   }
 
   const Button = host("Button", "press");
+  Button.Label = host("Button.Label", "text");
   const Chip = host("Chip", "press");
   Chip.Label = host("Chip.Label", "text");
   const Card = host("Card", "view");
@@ -88,6 +89,90 @@ jest.mock("heroui-native", () => {
   Tabs.Indicator = host("Tabs.Indicator", "view");
   Tabs.Trigger = host("Tabs.Trigger", "trigger");
   Tabs.Label = host("Tabs.Label", "text");
+  const TagContext = mockReact.createContext({
+    selectionMode: "single",
+    selectedKeys: new Set<string>(),
+    onSelectionChange: (_keys: Set<string>) => {},
+  });
+  function TagGroup(props: Record<string, unknown>) {
+    return mockReact.createElement(
+      TagContext.Provider,
+      {
+        value: {
+          selectionMode: props.selectionMode,
+          selectedKeys: props.selectedKeys ?? new Set(),
+          onSelectionChange: props.onSelectionChange,
+        },
+      },
+      props.children,
+    );
+  }
+  TagGroup.List = host("TagGroup.List", "view");
+  TagGroup.Item = function TagItem(props: Record<string, unknown>) {
+    const ctx = mockReact.useContext(TagContext);
+    const selected =
+      ctx.selectedKeys && typeof ctx.selectedKeys.has === "function" ? ctx.selectedKeys.has(String(props.id)) : false;
+    return mockReact.createElement(
+      Pressable,
+      {
+        accessibilityRole: "button",
+        accessibilityState: { selected },
+        onPress: () => {
+          const current = new Set<string>(ctx.selectedKeys ?? []);
+          const id = String(props.id);
+          if (ctx.selectionMode === "multiple") {
+            if (current.has(id)) current.delete(id);
+            else current.add(id);
+          } else {
+            current.clear();
+            current.add(id);
+          }
+          ctx.onSelectionChange?.(current);
+        },
+      },
+      mockReact.createElement(Text, null, props.children),
+    );
+  };
+
+  const MenuContext = mockReact.createContext({ open: false, setOpen: (_open: boolean) => {} });
+  function Menu(props: Record<string, unknown>) {
+    const [open, setOpen] = mockReact.useState(false);
+    return mockReact.createElement(MenuContext.Provider, { value: { open, setOpen } }, props.children);
+  }
+  Menu.Trigger = function MenuTrigger(props: Record<string, unknown>) {
+    const ctx = mockReact.useContext(MenuContext);
+    const openMenu = () => ctx.setOpen(true);
+    if (props.asChild && mockReact.isValidElement(props.children)) {
+      const child = props.children as { props?: { onPress?: () => void } };
+      return mockReact.cloneElement(props.children, {
+        onPress: () => {
+          openMenu();
+          child.props?.onPress?.();
+        },
+      });
+    }
+    return mockReact.createElement(
+      Pressable,
+      { accessibilityLabel: props.accessibilityLabel, onPress: openMenu },
+      props.children,
+    );
+  };
+  Menu.Portal = host("Menu.Portal", "view");
+  Menu.Overlay = host("Menu.Overlay", "view");
+  Menu.Content = function MenuContent(props: Record<string, unknown>) {
+    const ctx = mockReact.useContext(MenuContext);
+    if (!ctx.open) return null;
+    return mockReact.createElement(View, props, props.children);
+  };
+  Menu.Item = function MenuItem(props: Record<string, unknown>) {
+    return mockReact.createElement(
+      Pressable,
+      { accessibilityLabel: props.accessibilityLabel, onPress: props.onPress },
+      props.children,
+    );
+  };
+  Menu.ItemTitle = host("Menu.ItemTitle", "text");
+
   const Dialog = host("Dialog", "view");
   Dialog.Portal = host("Dialog.Portal", "view");
   Dialog.Overlay = host("Dialog.Overlay", "view");
@@ -95,6 +180,24 @@ jest.mock("heroui-native", () => {
   Dialog.Title = host("Dialog.Title", "text");
   Dialog.Description = host("Dialog.Description", "text");
   Dialog.Close = host("Dialog.Close", "press");
+
+  const ListGroup = host("ListGroup", "view");
+  ListGroup.Item = function ListGroupItem(props: Record<string, unknown>) {
+    return mockReact.createElement(
+      Pressable,
+      {
+        accessibilityLabel: props.accessibilityLabel,
+        accessibilityState: props.accessibilityState,
+        onPress: props.onPress,
+      },
+      props.children,
+    );
+  };
+  ListGroup.ItemContent = host("ListGroup.ItemContent", "view");
+  ListGroup.ItemTitle = host("ListGroup.ItemTitle", "text");
+  ListGroup.ItemDescription = host("ListGroup.ItemDescription", "text");
+  ListGroup.ItemPrefix = host("ListGroup.ItemPrefix", "view");
+  ListGroup.ItemSuffix = host("ListGroup.ItemSuffix", "view");
 
   return {
     HeroUINativeProvider: ({ children }: { children: unknown }) => children,
@@ -114,6 +217,17 @@ jest.mock("heroui-native", () => {
     Alert,
     Avatar,
     Tabs,
+    TagGroup,
+    Slider: (() => {
+      const Slider = host("Slider", "view");
+      Slider.Output = host("Slider.Output", "text");
+      Slider.Track = host("Slider.Track", "view");
+      Slider.Fill = host("Slider.Fill", "view");
+      Slider.Thumb = host("Slider.Thumb", "view");
+      return Slider;
+    })(),
+    Menu,
+    ListGroup,
     TextArea: host("TextArea", "input"),
     TextField: host("TextField", "view"),
   };

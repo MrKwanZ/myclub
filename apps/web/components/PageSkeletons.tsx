@@ -147,19 +147,7 @@ export function DashboardSkeleton() {
           </div>
           <div className="skeleton-stack">
             <Skeleton animationType="none" className="skeleton-subheading" />
-            <div className="skeleton-table-grid">
-              {Array.from({ length: 5 }).map((_, row) => (
-                <div
-                  key={row}
-                  className="skeleton-table-row"
-                  style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}
-                >
-                  {Array.from({ length: 4 }).map((_, col) => (
-                    <Skeleton key={col} animationType="none" className="skeleton-table-cell" />
-                  ))}
-                </div>
-              ))}
-            </div>
+            <Skeleton animationType="none" className="skeleton-chart" />
           </div>
         </div>
       </div>

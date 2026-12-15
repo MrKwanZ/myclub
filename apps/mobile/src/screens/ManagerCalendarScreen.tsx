@@ -10,7 +10,8 @@ import {
   type ClubEvent,
   type EventType,
 } from "@myclub/shared";
-import { Edit2, Plus, Upload, Users } from "lucide-react-native";
+import { FieldError } from "heroui-native";
+import { Edit2, RectangleCircle, Trash2, Upload } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { ApiError, api } from "../api";
@@ -19,16 +20,47 @@ import { LineupPreviewModal } from "../components/LineupPitch";
 import { DatePickerField, MonthCalendar, NumberField } from "../heroui-adapt";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
+import { useCalendarRefocus } from "./calendarFocus";
+import { dashboardResultColor } from "./ManagerDashboardScreen";
 import {
   Banner,
   Button,
   Card,
+  ConfirmDialog,
   EmptyState,
   Field,
   ModalSheet,
   OptionChips,
   Pill,
 } from "../ui";
+
+function fieldMessages(issues: { path: PropertyKey[]; message: string }[]) {
+  const messages: Record<string, string> = {};
+  for (const issue of issues) {
+    const key = String(issue.path[0] ?? "");
+    if (key && !messages[key]) messages[key] = issue.message;
+  }
+  return messages;
+}
+
+export function missingEventFields(input: {
+  name: string;
+  type: string;
+  date: string;
+  startTime: string;
+  location: string;
+  opponent: string;
+  isMatch: boolean;
+}) {
+  const messages: Record<string, string> = {};
+  if (!input.name.trim()) messages.name = "Event name is required.";
+  if (!input.type) messages.type = "Choose an event type.";
+  if (!input.date.trim()) messages.date = "Date is required.";
+  if (!input.startTime.trim()) messages.startTime = "Start time is required.";
+  if (!input.location.trim()) messages.location = "Location is required.";
+  if (input.isMatch && !input.opponent.trim()) messages.opponent = "Opponent is required.";
+  return messages;
+}
 
 export function ManagerCalendarScreen({ initialDate }: { initialDate?: string }) {
   const session = useSession();
@@ -52,16 +84,28 @@ export function ManagerCalendarScreen({ initialDate }: { initialDate?: string })
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ClubEvent | null>(null);
   const [name, setName] = useState("");
-  const [type, setType] = useState<EventType>("training");
-  const [date, setDate] = useState(selected);
-  const [startTime, setStartTime] = useState("19:00");
+  const [type, setType] = useState<EventType | "">("");
+  const [date, setDate] = useState("");
+  const [startTime, setStartTime] = useState("");
   const [location, setLocation] = useState("");
   const [notes, setNotes] = useState("");
   const [opponent, setOpponent] = useState("");
   const [scoreFor, setScoreFor] = useState("");
   const [scoreAgainst, setScoreAgainst] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
+  const [deleting, setDeleting] = useState<ClubEvent | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
+
+  const resetCalendar = useCallback(
+    (selection: { year: number; monthIndex: number; selected: string }) => {
+      setCursor({ year: selection.year, monthIndex: selection.monthIndex });
+      setSelected(selection.selected);
+    },
+    [],
+  );
+  useCalendarRefocus(resetCalendar);
 
   useEffect(() => {
     if (initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate)) {
@@ -85,19 +129,19 @@ export function ManagerCalendarScreen({ initialDate }: { initialDate?: string })
     });
   }, [load]);
 
-  function openCreate() {
-    setEditing(null);
-    setName("");
-    setType("training");
-    setDate(selected);
-    setStartTime("19:00");
-    setLocation("");
-    setNotes("");
-    setOpponent("");
-    setScoreFor("");
-    setScoreAgainst("");
-    setFormError(null);
-    setModalOpen(true);
+  async function onDelete() {
+    if (!session.token || !session.clubId || !deleting) return;
+    setDeletePending(true);
+    setError(null);
+    try {
+      await api.deleteEvent(session.token, session.clubId, deleting.id);
+      setDeleting(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not delete the event.");
+    } finally {
+      setDeletePending(false);
+    }
   }
 
   function openEdit(event: ClubEvent) {
@@ -112,6 +156,7 @@ export function ManagerCalendarScreen({ initialDate }: { initialDate?: string })
     setScoreFor(event.scoreFor != null ? String(event.scoreFor) : "");
     setScoreAgainst(event.scoreAgainst != null ? String(event.scoreAgainst) : "");
     setFormError(null);
+    setFieldErrors({});
     setModalOpen(true);
   }
 
@@ -119,6 +164,11 @@ export function ManagerCalendarScreen({ initialDate }: { initialDate?: string })
     if (!session.token || !session.clubId) return;
     setFormError(null);
     const isMatch = type === "match" || type === "friendly";
+    const missing = missingEventFields({ name, type, date, startTime, location, opponent, isMatch });
+    if (!type || Object.keys(missing).length > 0) {
+      setFieldErrors(missing);
+      return;
+    }
     const parsedFor = isMatch && scoreFor.trim() !== "" ? Number(scoreFor.trim()) : null;
     const parsedAgainst = isMatch && scoreAgainst.trim() !== "" ? Number(scoreAgainst.trim()) : null;
 
@@ -129,7 +179,7 @@ export function ManagerCalendarScreen({ initialDate }: { initialDate?: string })
       startTime,
       location,
       notes,
-      opponent: isMatch && opponent.trim() ? opponent.trim() : null,
+      opponent: isMatch ? opponent.trim() : null,
       scoreFor: parsedFor,
       scoreAgainst: parsedAgainst,
     };
@@ -137,10 +187,11 @@ export function ManagerCalendarScreen({ initialDate }: { initialDate?: string })
     const schema = editing ? eventPatchSchema : eventWriteSchema;
     const checked = schema.safeParse(candidate);
     if (!checked.success) {
-      setFormError(checked.error.issues[0]?.message ?? "Check event details.");
+      setFieldErrors(fieldMessages(checked.error.issues));
       return;
     }
 
+    setFieldErrors({});
     setPending(true);
     try {
       if (editing) {
@@ -170,21 +221,13 @@ export function ManagerCalendarScreen({ initialDate }: { initialDate?: string })
     <ScrollView style={{ flex: 1, backgroundColor: colors.canvasSoft }} contentContainerStyle={styles.content}>
       <View style={styles.spread}>
         <Text style={[styles.title, { color: colors.ink }]}>Calendar</Text>
-        <View style={styles.row}>
-          <Button
-            label="Import"
-            kind="utility"
-            compact
-            icon={<Upload size={14} color={colors.ink} />}
-            onPress={() => setCsvOpen(true)}
-          />
-          <Button
-            label="Add"
-            compact
-            icon={<Plus size={15} color={colors.onPrimary} />}
-            onPress={openCreate}
-          />
-        </View>
+        <Button
+          label="Import"
+          kind="utility"
+          compact
+          icon={<Upload size={14} color={colors.ink} />}
+          onPress={() => setCsvOpen(true)}
+        />
       </View>
 
       {error ? <Banner text={error} /> : null}
@@ -203,7 +246,7 @@ export function ManagerCalendarScreen({ initialDate }: { initialDate?: string })
 
       <Text style={[styles.section, { color: colors.ink }]}>{selected}</Text>
       {dayEvents.length === 0 ? (
-        <EmptyState title="No events on this day" subtitle="Tap Add to schedule training, match, friendly, or leisure." />
+        <EmptyState title="No events on this day" subtitle="Nothing is scheduled for this day." />
       ) : (
         dayEvents.map((event) => (
           <Card key={event.id}>
@@ -223,30 +266,38 @@ export function ManagerCalendarScreen({ initialDate }: { initialDate?: string })
             </View>
             {event.notes ? <Text style={{ color: colors.inkMuted, fontSize: 13 }}>{event.notes}</Text> : null}
             {event.scoreFor != null && event.scoreAgainst != null ? (
-              <View style={styles.row}>
-                <Pill
-                  text={`${event.scoreFor} – ${event.scoreAgainst}${event.result ? ` · ${event.result.toUpperCase()}` : ""}`}
-                  tone={event.result ?? undefined}
-                />
-              </View>
+              <Text
+                style={{ color: dashboardResultColor(event.result, colors), fontSize: 16, fontWeight: "700" }}
+              >
+                {event.scoreFor} – {event.scoreAgainst}
+              </Text>
             ) : null}
-            <View style={styles.row}>
-              <Button
-                label="Edit / Score"
-                kind="utility"
-                compact
-                icon={<Edit2 size={14} color={colors.ink} />}
-                onPress={() => openEdit(event)}
-              />
-              {event.lineup ? (
+            <View style={styles.cardActions}>
+              <View style={styles.row}>
                 <Button
-                  label="Lineup"
-                  kind="ghost"
+                  label="Edit / Score"
+                  kind="utility"
                   compact
-                  icon={<Users size={14} color={colors.primary} />}
-                  onPress={() => setPreviewEvent(event)}
+                  icon={<Edit2 size={14} color={colors.ink} />}
+                  onPress={() => openEdit(event)}
                 />
-              ) : null}
+                {event.lineup ? (
+                  <Button
+                    label="Lineup"
+                    kind="ghost"
+                    compact
+                    icon={<RectangleCircle size={14} color={colors.primary} />}
+                    onPress={() => setPreviewEvent(event)}
+                  />
+                ) : null}
+              </View>
+              <Button
+                label="Delete"
+                kind="danger-ghost"
+                compact
+                icon={<Trash2 size={14} color={colors.danger} />}
+                onPress={() => setDeleting(event)}
+              />
             </View>
           </Card>
         ))
@@ -269,25 +320,73 @@ export function ManagerCalendarScreen({ initialDate }: { initialDate?: string })
         }
       >
         {formError ? <Banner text={formError} /> : null}
-        <Field label="Event Name" value={name} onChangeText={setName} placeholder="Evening Training" />
+        <Field
+          label="Event Name"
+          value={name}
+          onChangeText={(value) => {
+            setName(value);
+            setFieldErrors((current) => clearField(current, "name"));
+          }}
+          placeholder="Evening Training"
+          error={fieldErrors.name}
+        />
         <OptionChips
           label="Type"
           value={type}
-          onChange={setType}
+          onChange={(next) => {
+            setType(next);
+            setFieldErrors((current) => clearField(current, "type"));
+          }}
           options={eventTypes.map((t) => ({ value: t, label: eventTypeLabel(t) }))}
         />
+        {fieldErrors.type ? <FieldError>{fieldErrors.type}</FieldError> : null}
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
-            <DatePickerField label="Date" value={date} onChange={setDate} />
+            <DatePickerField
+              label="Date"
+              value={date}
+              onChange={(value) => {
+                setDate(value);
+                setFieldErrors((current) => clearField(current, "date"));
+              }}
+              error={fieldErrors.date}
+            />
           </View>
           <View style={{ flex: 1 }}>
-            <Field label="Start Time (HH:mm)" value={startTime} onChangeText={setStartTime} placeholder="19:00" />
+            <Field
+              label="Start Time"
+              value={startTime}
+              onChangeText={(value) => {
+                setStartTime(value);
+                setFieldErrors((current) => clearField(current, "startTime"));
+              }}
+              placeholder="19:00"
+              error={fieldErrors.startTime}
+            />
           </View>
         </View>
-        <Field label="Location" value={location} onChangeText={setLocation} placeholder="City Pitch 2" />
+        <Field
+          label="Location"
+          value={location}
+          onChangeText={(value) => {
+            setLocation(value);
+            setFieldErrors((current) => clearField(current, "location"));
+          }}
+          placeholder="City Pitch 2"
+          error={fieldErrors.location}
+        />
         {showMatchFields ? (
           <>
-            <Field label="Opponent (optional)" value={opponent} onChangeText={setOpponent} placeholder="Westside United" />
+            <Field
+              label="Opponent"
+              value={opponent}
+              onChangeText={(value) => {
+                setOpponent(value);
+                setFieldErrors((current) => clearField(current, "opponent"));
+              }}
+              placeholder="Westside United"
+              error={fieldErrors.opponent}
+            />
             <View style={styles.row}>
               <View style={{ flex: 1 }}>
                 <NumberField label="Score For" value={scoreFor} onChange={setScoreFor} min={0} />
@@ -308,6 +407,17 @@ export function ManagerCalendarScreen({ initialDate }: { initialDate?: string })
         onImported={() => void load()}
       />
 
+      <ConfirmDialog
+        visible={deleting !== null}
+        title="Delete event"
+        message={deleting ? `Delete ${deleting.name || eventSummary(deleting)}? This cannot be undone.` : ""}
+        confirmLabel="Delete this event"
+        danger
+        pending={deletePending}
+        onCancel={() => setDeleting(null)}
+        onConfirm={() => void onDelete()}
+      />
+
       <LineupPreviewModal
         visible={Boolean(previewEvent)}
         title={previewEvent ? `Lineup · ${previewEvent.name || eventSummary(previewEvent)}` : "Matchday Lineup"}
@@ -318,10 +428,18 @@ export function ManagerCalendarScreen({ initialDate }: { initialDate?: string })
   );
 }
 
+function clearField(current: Record<string, string>, key: string) {
+  if (!current[key]) return current;
+  const next = { ...current };
+  delete next[key];
+  return next;
+}
+
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 12, paddingBottom: 36 },
   title: { fontSize: 32, fontWeight: "700", letterSpacing: -0.96 },
   section: { fontSize: 17, fontWeight: "700", marginTop: 6 },
   spread: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
   row: { flexDirection: "row", gap: 8, alignItems: "center" },
+  cardActions: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
 });

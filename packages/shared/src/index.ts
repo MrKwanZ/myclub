@@ -398,7 +398,7 @@ export const clubImportSchema = z
     players: z.array(rosterImportRowSchema).max(csvImportRowLimit, "Too many players.").optional(),
     transactions: z.array(transactionWriteSchema).max(csvImportRowLimit, "Too many transactions.").optional(),
     events: z.array(eventWriteSchema).max(csvImportRowLimit, "Too many events.").optional(),
-    // Roster-page imports opt into duplicate review. Registration keeps its create-only flow.
+    // Present on roster imports. An empty list asks for review; confirmed ids apply updates.
     confirmedPlayerIds: z.array(z.string().min(1).max(100)).max(csvImportRowLimit).optional(),
   })
   .refine(

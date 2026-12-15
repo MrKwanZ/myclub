@@ -9,7 +9,8 @@ import {
   type PlayerDetail,
   type PlayerStatus,
 } from "@myclub/shared";
-import { Edit2, Link2, Trash2 } from "lucide-react-native";
+import { Menu } from "heroui-native";
+import { EllipsisVertical, Link2 } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ApiError, api } from "../api";
@@ -28,6 +29,25 @@ import {
   Pill,
 } from "../ui";
 
+/** True when the club attendance alert is on and the rate is under the target. */
+export function attendanceMissesTarget(
+  rate: number,
+  club: { attendanceAlertEnabled: boolean; attendanceAlertPercent: number | null } | null,
+) {
+  return Boolean(
+    club?.attendanceAlertEnabled && club.attendanceAlertPercent != null && rate < club.attendanceAlertPercent,
+  );
+}
+
+function fieldMessages(issues: { path: PropertyKey[]; message: string }[]) {
+  const messages: Record<string, string> = {};
+  for (const issue of issues) {
+    const key = String(issue.path[0] ?? "");
+    if (key && !messages[key]) messages[key] = issue.message;
+  }
+  return messages;
+}
+
 export function PlayerDetailScreen({
   playerId,
   onDeleted,
@@ -38,6 +58,10 @@ export function PlayerDetailScreen({
   const session = useSession();
   const { colors } = useTheme();
   const [player, setPlayer] = useState<PlayerDetail | null>(null);
+  const [alert, setAlert] = useState<{ attendanceAlertEnabled: boolean; attendanceAlertPercent: number | null } | null>(
+    null,
+  );
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,8 +98,19 @@ export function PlayerDetailScreen({
 
   const load = useCallback(async () => {
     if (!session.token || !session.clubId) return;
-    const res = await api.player(session.token, session.clubId, playerId);
+    const [res, clubRes] = await Promise.all([
+      api.player(session.token, session.clubId, playerId),
+      api.club(session.token, session.clubId).catch(() => null),
+    ]);
     setPlayer(res.player);
+    setAlert(
+      clubRes
+        ? {
+            attendanceAlertEnabled: clubRes.club.attendanceAlertEnabled,
+            attendanceAlertPercent: clubRes.club.attendanceAlertPercent,
+          }
+        : null,
+    );
   }, [session.token, session.clubId, playerId]);
 
   useEffect(() => {
@@ -89,7 +124,8 @@ export function PlayerDetailScreen({
   function openEdit() {
     if (!player) return;
     setName(player.name);
-    setPosition(canonicalPosition(player.position) || "Midfielder");
+    setPosition(canonicalPosition(player.position));
+    setFieldErrors({});
     setShirtNumber(player.shirtNumber != null ? String(player.shirtNumber) : "");
     setContact(player.contact);
     setStatus(player.status);
@@ -132,9 +168,13 @@ export function PlayerDetailScreen({
       leaveStart: status === "left" && leaveStart.trim() ? leaveStart.trim() : null,
       leaveEnd: status === "left" && leaveEnd.trim() ? leaveEnd.trim() : null,
     };
-    const checked = playerPatchSchema.safeParse(payload);
+    const checked = playerPatchSchema.safeParse({
+      ...payload,
+      saves: canonicalPosition(position) === "Goalkeeper" ? payload.saves : 0,
+    });
     if (!checked.success) {
-      setModalError(checked.error.issues[0]?.message ?? "Check the player fields.");
+      setFieldErrors(fieldMessages(checked.error.issues));
+      setModalError(null);
       return;
     }
     setPending(true);
@@ -191,8 +231,11 @@ export function PlayerDetailScreen({
   if (loading && !player) return <LoadingView label="Loading player profile…" />;
 
   const displayStatus = player ? effectivePlayerStatus(player) : null;
+  const missesAttendance = player ? attendanceMissesTarget(player.attendanceRate, alert) : false;
+  const editingGoalkeeper = canonicalPosition(position) === "Goalkeeper";
 
   return (
+    <View style={{ flex: 1, backgroundColor: colors.canvasSoft }}>
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.canvasSoft }}
       contentContainerStyle={styles.content}
@@ -220,7 +263,6 @@ export function PlayerDetailScreen({
                 </Text>
                 <Text style={{ color: colors.inkMuted, fontSize: 14 }}>
                   {canonicalPosition(player.position) || "No position"}
-                  {player.contact ? ` · ${player.contact}` : ""}
                 </Text>
               </View>
               <Pill text={playerStatusLabel(displayStatus ?? player.status)} tone={displayStatus ?? player.status} />
@@ -236,42 +278,14 @@ export function PlayerDetailScreen({
                 On Leave: {player.leaveStart} to {player.leaveEnd}
               </Text>
             ) : null}
-            <View style={styles.row}>
-              <Button
-                label="Edit"
-                kind="utility"
-                compact
-                icon={<Edit2 size={14} color={colors.ink} />}
-                onPress={openEdit}
-                style={{ flex: 1 }}
-              />
-              {!player.userId ? (
-                <Button
-                  label="Link Account"
-                  kind="utility"
-                  compact
-                  icon={<Link2 size={14} color={colors.ink} />}
-                  onPress={() => {
-                    setModalError(null);
-                    setAccountOpen(true);
-                  }}
-                  style={{ flex: 1 }}
-                />
-              ) : null}
-              <Button
-                label="Delete"
-                kind="danger"
-                compact
-                icon={<Trash2 size={14} color={colors.onPrimary} />}
-                onPress={() => setDeleteOpen(true)}
-              />
-            </View>
           </Card>
 
           <View style={styles.grid}>
             <Card style={styles.statCard}>
               <Text style={[styles.statLabel, { color: colors.inkMuted }]}>Attendance</Text>
-              <Text style={[styles.statValue, { color: colors.primary }]}>{player.attendanceRate}%</Text>
+              <Text style={[styles.statValue, { color: missesAttendance ? colors.danger : colors.primary }]}>
+                {player.attendanceRate}%
+              </Text>
             </Card>
             <Card style={styles.statCard}>
               <Text style={[styles.statLabel, { color: colors.inkMuted }]}>Goals</Text>
@@ -299,12 +313,30 @@ export function PlayerDetailScreen({
             ) : null}
           </View>
 
-          <Card>
-            <Text style={[styles.heading, { color: colors.ink }]}>Account Link</Text>
-            <Text style={{ color: colors.inkSecondary, fontSize: 14 }}>
-              {player.accountEmail ? `Linked to ${player.accountEmail}` : "No linked player account yet."}
-            </Text>
-          </Card>
+          <View style={styles.row}>
+            <Card style={styles.halfCard}>
+              <Text style={[styles.heading, { color: colors.ink }]}>Account</Text>
+              <Text style={{ color: colors.inkSecondary, fontSize: 14 }}>
+                {player.accountEmail ?? "No linked player account yet."}
+              </Text>
+              {!player.userId ? (
+                <Button
+                  label="Link Account"
+                  kind="utility"
+                  compact
+                  icon={<Link2 size={14} color={colors.ink} />}
+                  onPress={() => {
+                    setModalError(null);
+                    setAccountOpen(true);
+                  }}
+                />
+              ) : null}
+            </Card>
+            <Card style={styles.halfCard}>
+              <Text style={[styles.heading, { color: colors.ink }]}>Contact</Text>
+              <Text style={{ color: colors.inkSecondary, fontSize: 14 }}>{player.contact || "–"}</Text>
+            </Card>
+          </View>
 
           <Card>
             <Text style={[styles.heading, { color: colors.ink }]}>Performance Goals</Text>
@@ -339,7 +371,21 @@ export function PlayerDetailScreen({
         }
       >
         {modalError ? <Banner text={modalError} /> : null}
-        <Field label="Name" value={name} onChangeText={setName} />
+        <Field
+          label="Name"
+          value={name}
+          onChangeText={(value) => {
+            setName(value);
+            setFieldErrors((current) => {
+              if (!current.name) return current;
+              const next = { ...current };
+              delete next.name;
+              return next;
+            });
+          }}
+          placeholder="Jordan Lee"
+          error={fieldErrors.name}
+        />
         <OptionChips
           label="Position"
           value={position}
@@ -348,7 +394,7 @@ export function PlayerDetailScreen({
         />
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
-            <NumberField label="Shirt No." value={shirtNumber} onChange={setShirtNumber} min={0} />
+            <NumberField label="Shirt No." value={shirtNumber} onChange={setShirtNumber} min={0} steppers={false} />
           </View>
           <View style={{ flex: 1 }}>
             <Field label="Contact" value={contact} onChangeText={setContact} keyboardType="phone-pad" />
@@ -362,7 +408,13 @@ export function PlayerDetailScreen({
         />
         {status === "injured" ? (
           <>
-            <Field label="Injury Area" value={injuryArea} onChangeText={setInjuryArea} />
+            <Field
+              label="Injury Area"
+              value={injuryArea}
+              onChangeText={setInjuryArea}
+              placeholder="Ankle sprain"
+              error={fieldErrors.injuryArea}
+            />
             <DatePickerField label="Expected Return" value={expectedReturnDate} onChange={setExpectedReturnDate} />
           </>
         ) : null}
@@ -379,24 +431,26 @@ export function PlayerDetailScreen({
         ) : null}
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
-            <NumberField label="Goals" value={goals} onChange={setGoals} min={0} />
+            <NumberField label="Goals" value={goals} onChange={setGoals} min={0} steppers={false} />
           </View>
           <View style={{ flex: 1 }}>
-            <NumberField label="Assists" value={assists} onChange={setAssists} min={0} />
+            <NumberField label="Assists" value={assists} onChange={setAssists} min={0} steppers={false} />
           </View>
-          <View style={{ flex: 1 }}>
-            <NumberField label="Saves" value={saves} onChange={setSaves} min={0} />
-          </View>
+          {editingGoalkeeper ? (
+            <View style={{ flex: 1 }}>
+              <NumberField label="Saves" value={saves} onChange={setSaves} min={0} steppers={false} />
+            </View>
+          ) : null}
         </View>
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
-            <NumberField label="Minutes" value={playedMinutes} onChange={setPlayedMinutes} min={0} />
+            <NumberField label="Minutes" value={playedMinutes} onChange={setPlayedMinutes} min={0} steppers={false} />
           </View>
           <View style={{ flex: 1 }}>
-            <NumberField label="Yellow" value={yellowCards} onChange={setYellowCards} min={0} />
+            <NumberField label="Yellow" value={yellowCards} onChange={setYellowCards} min={0} steppers={false} />
           </View>
           <View style={{ flex: 1 }}>
-            <NumberField label="Red" value={redCards} onChange={setRedCards} min={0} />
+            <NumberField label="Red" value={redCards} onChange={setRedCards} min={0} steppers={false} />
           </View>
         </View>
         <Field label="Performance Goals" value={performanceGoals} onChangeText={setPerformanceGoals} multiline />
@@ -448,11 +502,44 @@ export function PlayerDetailScreen({
         onConfirm={() => void onDelete()}
       />
     </ScrollView>
+    {player ? (
+      <View style={[styles.fab, { backgroundColor: colors.card, borderColor: colors.hairline }]}>
+        <Menu>
+          <Menu.Trigger accessibilityLabel="Player actions">
+            <EllipsisVertical size={20} color={colors.ink} />
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Overlay />
+            <Menu.Content presentation="popover" placement="top" width={180}>
+              <Menu.Item onPress={openEdit}>
+                <Menu.ItemTitle>Edit</Menu.ItemTitle>
+              </Menu.Item>
+              <Menu.Item variant="danger" onPress={() => setDeleteOpen(true)}>
+                <Menu.ItemTitle>Delete</Menu.ItemTitle>
+              </Menu.Item>
+            </Menu.Content>
+          </Menu.Portal>
+        </Menu>
+      </View>
+    ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 12, paddingBottom: 36 },
+  content: { padding: 16, gap: 12, paddingBottom: 96 },
+  halfCard: { flex: 1, gap: 6 },
+  fab: {
+    position: "absolute",
+    right: 16,
+    bottom: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+  },
   spread: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
   row: { flexDirection: "row", gap: 8 },
   name: { fontSize: 22, fontWeight: "700" },

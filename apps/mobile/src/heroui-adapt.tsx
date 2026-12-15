@@ -2,7 +2,7 @@ import { localISODate, monthTitle, shiftMonth } from "@myclub/shared";
 import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react-native";
 import { useMemo, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Button as HeroButton, CloseButton, Description, Dialog, Input, Label, Separator } from "heroui-native";
+import { Button as HeroButton, CloseButton, Description, Dialog, FieldError, Input, Label, Separator } from "heroui-native";
 import { useTheme } from "./theme";
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -61,7 +61,17 @@ export function DataTable({
             const cells = (
               <>
                 {columns.map((column, index) => (
-                  <View key={column.key} style={{ width: column.width, minWidth: column.width, paddingVertical: 12, paddingHorizontal: 16 }}>
+                  <View
+                    key={column.key}
+                    style={{
+                      width: column.width,
+                      minWidth: column.width,
+                      maxWidth: column.width,
+                      overflow: "hidden",
+                      paddingVertical: 12,
+                      paddingHorizontal: 16,
+                    }}
+                  >
                     {renderCell(row.cells[index], colors.ink)}
                   </View>
                 ))}
@@ -234,10 +244,12 @@ export function DatePickerField({
   label,
   value,
   onChange,
+  error,
 }: {
   label: string;
   value: string;
   onChange: (iso: string) => void;
+  error?: string | null;
 }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
@@ -263,6 +275,7 @@ export function DatePickerField({
       >
         <Text style={{ color: value ? colors.ink : colors.inkFaint, fontSize: 15 }}>{value || "Select a date"}</Text>
       </Pressable>
+      {error ? <FieldError>{error}</FieldError> : null}
       <Dialog isOpen={open} onOpenChange={(next) => { if (!next) setOpen(false); }}>
         <Dialog.Portal>
           <Dialog.Overlay />
@@ -377,6 +390,7 @@ export function NumberField({
   step = 1,
   decimal,
   hint,
+  steppers = true,
 }: {
   label: string;
   value: string;
@@ -386,6 +400,7 @@ export function NumberField({
   step?: number;
   decimal?: boolean;
   hint?: string;
+  steppers?: boolean;
 }) {
   const { colors } = useTheme();
 
@@ -401,11 +416,13 @@ export function NumberField({
   return (
     <View style={styles.field}>
       <Label>{label}</Label>
-      <View style={styles.numberRow}>
-        <HeroButton accessibilityLabel={`Decrease ${label}`} isIconOnly size="sm" variant="outline" onPress={() => nudge(-1)}>
-          <Minus size={16} color={colors.ink} />
-        </HeroButton>
-        <View style={styles.numberInput}>
+      <View style={steppers ? styles.numberRow : undefined}>
+        {steppers ? (
+          <HeroButton accessibilityLabel={`Decrease ${label}`} isIconOnly size="sm" variant="outline" onPress={() => nudge(-1)}>
+            <Minus size={16} color={colors.ink} />
+          </HeroButton>
+        ) : null}
+        <View style={steppers ? styles.numberInput : undefined}>
           <Input
             accessibilityLabel={label}
             keyboardType={decimal ? "decimal-pad" : "number-pad"}
@@ -415,9 +432,11 @@ export function NumberField({
             }}
           />
         </View>
-        <HeroButton accessibilityLabel={`Increase ${label}`} isIconOnly size="sm" variant="outline" onPress={() => nudge(1)}>
-          <Plus size={16} color={colors.ink} />
-        </HeroButton>
+        {steppers ? (
+          <HeroButton accessibilityLabel={`Increase ${label}`} isIconOnly size="sm" variant="outline" onPress={() => nudge(1)}>
+            <Plus size={16} color={colors.ink} />
+          </HeroButton>
+        ) : null}
       </View>
       {hint ? <Description>{hint}</Description> : null}
     </View>

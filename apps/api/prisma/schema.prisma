@@ -96,6 +96,7 @@ model Player {
   attendances   Attendance[]
   statusNotices StatusNotice[]
 
+  @@unique([clubId, shirtNumber])
   @@index([clubId])
   @@index([userId])
 }

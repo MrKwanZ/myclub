@@ -215,7 +215,7 @@ export function DoughnutChart({
           </View>
         </View>
       </View>
-      <View style={styles.doughnutLegend}>
+      <View accessibilityLabel="Yearly result legend" style={styles.doughnutLegend}>
         {segments.map((seg) => (
           <View key={seg.label} style={styles.legendItem}>
             <View style={[styles.dot, { backgroundColor: seg.color }]} />
@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   legendText: { fontSize: 13, fontWeight: "500" },
-  doughnutWrap: { flexDirection: "row", alignItems: "center", gap: 20, flexWrap: "wrap" },
+  doughnutWrap: { flexDirection: "row", alignItems: "center", gap: 16 },
   doughnutCenter: { flex: 1, alignItems: "center", justifyContent: "center" },
   doughnutValue: { fontSize: 22, fontWeight: "700" },
   doughnutLabel: { fontSize: 11, fontWeight: "500" },

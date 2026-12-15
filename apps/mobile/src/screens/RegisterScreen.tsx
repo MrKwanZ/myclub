@@ -160,7 +160,10 @@ export function RegisterScreen({
       if (eventsCsv) importBody.events = parsedImportValues<EventWrite>(eventsCsv.parsed);
 
       if (importBody.players || importBody.transactions || importBody.events) {
-        await api.importClubData(activeToken, clubId, importBody);
+        const result = await api.importClubData(activeToken, clubId, importBody);
+        if ("duplicatePlayers" in result) {
+          throw new Error("A shirt number in the roster file is already used. Import that file from Roster to update the existing players.");
+        }
       }
 
       const { user } = await api.me(activeToken);

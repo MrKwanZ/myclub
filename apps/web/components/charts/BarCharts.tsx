@@ -4,6 +4,8 @@ import {
   Bar,
   BarChart,
   Cell,
+  Line,
+  LineChart,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -11,6 +13,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { incomeExpenseTrendLines, incomeExpenseTrendTick } from "./incomeExpenseTrend";
 import { yearResultPieData, yearResultSlices, type YearResultSlice } from "./yearResults";
 
 type MonthlyBalanceDatum = { label: string; balance: number };
@@ -29,6 +32,38 @@ export function MonthlyBalanceBarChart({ data }: { data: MonthlyBalanceDatum[] }
 }
 
 type FlowDatum = { label: string; income: number; expense: number };
+
+export function IncomeExpenseLineChart({ data }: { data: FlowDatum[] }) {
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <LineChart data={data} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
+        <XAxis
+          dataKey="label"
+          tick={{ fontSize: 12 }}
+          tickFormatter={incomeExpenseTrendTick}
+          tickLine={false}
+          axisLine={false}
+          interval={0}
+        />
+        <YAxis tick={{ fontSize: 12 }} tickLine={false} axisLine={false} width={48} />
+        <Tooltip />
+        {incomeExpenseTrendLines().map((line) => (
+          <Line
+            key={line.key}
+            type="monotone"
+            dataKey={line.key}
+            name={line.name}
+            stroke={line.stroke}
+            strokeWidth={2}
+            dot={{ r: 3, stroke: line.stroke, fill: line.stroke }}
+            activeDot={{ r: 4 }}
+            isAnimationActive={false}
+          />
+        ))}
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
 
 export function IncomeExpenseBarChart({ data }: { data: FlowDatum[] }) {
   return (

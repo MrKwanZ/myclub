@@ -275,21 +275,34 @@ function PitchMarker({
         selected ? { transform: [{ scale: 1.08 }] } : null,
       ]}
     >
-      <View
-        style={[
-          styles.badge,
-          {
-            backgroundColor: isGk ? "#f59e0b" : colors.primary,
-            borderColor: selected ? "#fde047" : "#ffffff",
-            borderWidth: selected ? 3 : 2,
-          },
-        ]}
-      >
-        {jerseyUrl ? (
-          <Image source={{ uri: jerseyUrl }} style={styles.jerseyImg} resizeMode="contain" />
-        ) : null}
-        <Text style={styles.shirtNum}>{player.shirtNumber ?? "•"}</Text>
-      </View>
+      {jerseyUrl ? (
+        <View style={styles.jerseyWrap}>
+          <Image
+            source={{ uri: jerseyUrl }}
+            style={styles.jerseyOnly}
+            resizeMode="contain"
+            accessibilityLabel={`${player.name} jersey`}
+          />
+          {player.shirtNumber != null ? (
+            <View style={[styles.numberChip, { backgroundColor: colors.primary }]}>
+              <Text style={styles.numberChipText}>{player.shirtNumber}</Text>
+            </View>
+          ) : null}
+        </View>
+      ) : (
+        <View
+          style={[
+            styles.badge,
+            {
+              backgroundColor: isGk ? "#f59e0b" : colors.primary,
+              borderColor: selected ? "#fde047" : "#ffffff",
+              borderWidth: selected ? 3 : 2,
+            },
+          ]}
+        >
+          <Text style={styles.shirtNum}>{player.shirtNumber ?? "•"}</Text>
+        </View>
+      )}
       <View style={styles.nameTag}>
         <Text style={styles.nameText} numberOfLines={1}>
           {player.name}
@@ -351,13 +364,33 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
   },
-  jerseyImg: {
+  jerseyWrap: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  jerseyOnly: {
+    width: 40,
+    height: 40,
+  },
+  numberChip: {
     position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    opacity: 0.75,
+    top: -4,
+    right: -6,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    borderColor: "#ffffff",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 3,
+  },
+  numberChipText: {
+    color: "#ffffff",
+    fontSize: 11,
+    fontWeight: "700",
   },
   shirtNum: {
     color: "#ffffff",

@@ -142,6 +142,15 @@ export class EventsService {
     return { event: eventDto(event) };
   }
 
+  async deleteEvent(clubId: string, eventId: string) {
+    const existing = await this.prisma.event.findFirst({
+      where: { id: eventId, clubId },
+    });
+    if (!existing) throw new NotFoundException("Event not found.");
+    await this.prisma.event.delete({ where: { id: existing.id } });
+    return { ok: true as const };
+  }
+
   async updateLineup(clubId: string, eventId: string, body: LineupWriteBody) {
     const existing = await this.prisma.event.findFirst({
       where: { id: eventId, clubId },

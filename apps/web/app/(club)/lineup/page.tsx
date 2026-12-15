@@ -9,6 +9,7 @@ import { notifyDanger, notifySaved } from "@/lib/notify";
 import { useSession } from "@/lib/session";
 import {
   canonicalPosition,
+  emptyLineupBoardMessage,
   eventTypeLabel,
   formatEventWhen,
   layoutLineupPlayers,
@@ -158,6 +159,11 @@ export default function LineupPage() {
 
   async function openMatchdayModal() {
     if (!session.token || !session.clubId) return;
+    const emptyBoard = emptyLineupBoardMessage(lineupPlayers.length);
+    if (emptyBoard) {
+      setLineupError(emptyBoard);
+      return;
+    }
     setMatchModalError(null);
     setSelectedEventId(null);
     setMatchModalOpen(true);
@@ -180,6 +186,11 @@ export default function LineupPage() {
   }
 
   async function onDownloadImage() {
+    const emptyBoard = emptyLineupBoardMessage(lineupPlayers.length);
+    if (emptyBoard) {
+      setLineupError(emptyBoard);
+      return;
+    }
     try {
       await downloadLineupAsImage({
         jerseyUrl: selectedJersey,
@@ -204,8 +215,9 @@ export default function LineupPage() {
       setMatchModalError("Select an incoming match or friendly.");
       return;
     }
-    if (lineupPlayers.length === 0) {
-      setMatchModalError("Select at least one player on the lineup board first.");
+    const emptyBoard = emptyLineupBoardMessage(lineupPlayers.length);
+    if (emptyBoard) {
+      setMatchModalError(emptyBoard);
       return;
     }
     setSavingMatchday(true);

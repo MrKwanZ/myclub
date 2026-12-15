@@ -1,6 +1,6 @@
 import { userInitials } from "@myclub/shared";
 import { ArrowDown, ArrowUp } from "lucide-react-native";
-import { useState, type ReactNode } from "react";
+import { forwardRef, useState, type ComponentRef, type ReactNode } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -9,6 +9,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type StyleProp,
   type TextInputProps,
@@ -84,64 +85,84 @@ export function Field({
   );
 }
 
-export function Button({
-  label,
-  onPress,
-  disabled,
-  kind = "primary",
-  selected,
-  compact,
-  icon,
-  iconPlacement = "only",
-  style,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  kind?: "primary" | "utility" | "danger" | "ghost";
-  selected?: boolean;
-  compact?: boolean;
-  icon?: ReactNode;
-  /** `only` hides the label (accessibility name kept). `leading` shows icon + label like the web app. */
-  iconPlacement?: "only" | "leading";
-  style?: StyleProp<ViewStyle>;
-}) {
+export const Button = forwardRef<
+  ComponentRef<typeof Pressable>,
+  {
+    label: string;
+    onPress: () => void;
+    disabled?: boolean;
+    kind?: "primary" | "utility" | "danger" | "ghost" | "danger-ghost";
+    selected?: boolean;
+    compact?: boolean;
+    icon?: ReactNode;
+    /** `only` hides the label (accessibility name kept). `leading` shows icon + label like the web app. */
+    iconPlacement?: "only" | "leading";
+    style?: StyleProp<ViewStyle>;
+  }
+>(function Button(
+  {
+    label,
+    onPress,
+    disabled,
+    kind = "primary",
+    selected,
+    compact,
+    icon,
+    iconPlacement = "only",
+    style,
+  },
+  ref,
+) {
   const { colors } = useTheme();
   const [tipOpen, setTipOpen] = useState(false);
   const iconOnly = Boolean(icon) && iconPlacement === "only";
+  const dangerGhost = kind === "danger-ghost";
   const variant =
-    kind === "danger" ? "danger" : kind === "ghost" ? "ghost" : kind === "utility" && !selected ? "outline" : "primary";
+    kind === "danger"
+      ? "danger"
+      : dangerGhost || kind === "ghost"
+        ? "ghost"
+        : kind === "utility" && !selected
+          ? "outline"
+          : "primary";
   const operational = iconOnly && (kind === "primary" || kind === undefined) && !selected;
 
+  const button = (
+    <HeroButton
+      ref={ref}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      variant={variant}
+      size={compact ? "sm" : "md"}
+      isIconOnly={iconOnly}
+      isDisabled={disabled}
+      onPress={onPress}
+      onLongPress={iconOnly ? () => setTipOpen(true) : undefined}
+      className={operational ? "bg-[#1aae39]" : undefined}
+      style={iconOnly ? stripFlex(style) : style}
+    >
+      {icon && iconPlacement === "leading" ? icon : null}
+      {iconOnly ? (
+        icon
+      ) : (
+        <HeroButton.Label style={dangerGhost ? { color: colors.danger } : undefined}>{label}</HeroButton.Label>
+      )}
+    </HeroButton>
+  );
+  if (!iconOnly || !tipOpen) return button;
   return (
     <>
-      <HeroButton
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        variant={variant}
-        size={compact ? "sm" : "md"}
-        isIconOnly={iconOnly}
-        isDisabled={disabled}
-        onPress={onPress}
-        onLongPress={iconOnly ? () => setTipOpen(true) : undefined}
-        className={operational ? "bg-[#1aae39]" : undefined}
-        style={iconOnly ? stripFlex(style) : style}
-      >
-        {icon && iconPlacement === "leading" ? icon : null}
-        {iconOnly ? icon : label}
-      </HeroButton>
-      {iconOnly && tipOpen ? (
-        <Modal transparent animationType="fade" visible onRequestClose={() => setTipOpen(false)}>
-          <Pressable style={styles.tipBackdrop} onPress={() => setTipOpen(false)}>
-            <View style={[styles.tip, { backgroundColor: colors.ink }]}>
-              <Text style={[styles.tipText, { color: colors.canvas }]}>{label}</Text>
-            </View>
-          </Pressable>
-        </Modal>
-      ) : null}
+      {button}
+      <Modal transparent animationType="fade" visible onRequestClose={() => setTipOpen(false)}>
+        <Pressable style={styles.tipBackdrop} onPress={() => setTipOpen(false)}>
+          <View style={[styles.tip, { backgroundColor: colors.ink }]}>
+            <Text style={[styles.tipText, { color: colors.canvas }]}>{label}</Text>
+          </View>
+        </Pressable>
+      </Modal>
     </>
   );
-}
+});
 
 export function Banner({ text, ok, tone }: { text: string; ok?: boolean; tone?: "error" | "ok" | "warning" }) {
   const resolved = tone ?? (ok ? "ok" : "error");
@@ -382,25 +403,37 @@ export function ModalSheet({
   onClose,
   children,
   footer,
+  placement = "center",
 }: {
   visible: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  /** `bottom` pins the dialog to the screen edge, the sheet used when the native BottomSheet module is unavailable. */
+  placement?: "center" | "bottom";
 }) {
+  const { height } = useWindowDimensions();
+  const bottom = placement === "bottom";
   return (
     <Dialog isOpen={visible} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <Dialog.Portal>
+      <Dialog.Portal style={bottom ? styles.sheetPortal : undefined}>
         <Dialog.Overlay />
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.modalAvoid}>
-          <Dialog.Content style={styles.dialogContent}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={bottom ? styles.sheetAvoid : styles.modalAvoid}
+        >
+          <Dialog.Content style={bottom ? styles.sheetContent : styles.dialogContent}>
             <View style={styles.modalHeader}>
               <Dialog.Title style={styles.flex}>{title}</Dialog.Title>
               <CloseButton accessibilityLabel="Close" onPress={onClose} />
             </View>
             <Separator />
-            <ScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
+            <ScrollView
+              style={{ maxHeight: Math.max(240, Math.round(height * 0.55)) }}
+              contentContainerStyle={styles.modalBody}
+              keyboardShouldPersistTaps="handled"
+            >
               {children}
             </ScrollView>
             {footer ? <View style={styles.modalFooter}>{footer}</View> : null}
@@ -471,6 +504,18 @@ const styles = StyleSheet.create({
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   sortRow: { gap: 8, paddingVertical: 2 },
   modalAvoid: { width: "100%", maxWidth: 520, paddingHorizontal: 16 },
+  sheetPortal: { justifyContent: "flex-end", padding: 0 },
+  sheetAvoid: { width: "100%", maxWidth: 520 },
+  sheetContent: {
+    width: "100%",
+    maxWidth: 520,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    padding: 16,
+    gap: 14,
+  },
   dialogContent: {
     width: "100%",
     maxWidth: 520,

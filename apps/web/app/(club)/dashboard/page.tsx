@@ -15,15 +15,13 @@ import {
   injuryUpdateLabel,
   managesClub,
   effectivePlayerStatus,
+  last12MonthsIncomeExpense,
   monthlyBalances,
   playerStatusLabel,
-  queryFinanceRows,
   queryRosterRows,
-  recentTransactions,
   scoreResultClass,
   type ColumnSort,
   type Dashboard,
-  type FinanceFilters,
   type Player,
   type RosterFilters,
   type Transaction,
@@ -31,10 +29,11 @@ import {
 import { Megaphone } from "lucide-react";
 import { Card, Chip, Link, Table } from "@heroui/react";
 import {
-  IncomeExpenseBarChart,
+  IncomeExpenseLineChart,
   MonthlyBalanceBarChart,
   YearResultsPieChart,
 } from "@/components/charts/BarCharts";
+import { incomeExpenseTrendLines } from "@/components/charts/incomeExpenseTrend";
 import { useEffect, useMemo, useState } from "react";
 
 function statusColor(status: string): "success" | "warning" | "danger" {
@@ -51,16 +50,6 @@ const dashboardRosterFilters: RosterFilters = {
   statuses: [],
 };
 
-const dashboardFinanceFilters: FinanceFilters = {
-  search: "",
-  start: null,
-  end: null,
-  item: "",
-  type: null,
-  minAmount: null,
-  notes: "",
-};
-
 export default function DashboardPage() {
   const session = useSession();
   const [data, setData] = useState<Dashboard | null>(null);
@@ -69,7 +58,6 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [announceOpen, setAnnounceOpen] = useState(false);
   const [playerSort, setPlayerSort] = useState<ColumnSort>({ column: "shirtNumber", direction: "ascending" });
-  const [transactionSort, setTransactionSort] = useState<ColumnSort>({ column: "date", direction: "descending" });
 
   useEffect(() => {
     if (
@@ -107,9 +95,9 @@ export default function DashboardPage() {
   }, [session.status, session.token, session.clubId, session.role]);
 
   const monthlyBalanceRows = useMemo(() => monthlyBalances(transactions), [transactions]);
-  const recentTxRows = useMemo(
-    () => queryFinanceRows(recentTransactions(transactions, 5), dashboardFinanceFilters, transactionSort),
-    [transactions, transactionSort],
+  const incomeExpenseTrend = useMemo(
+    () => last12MonthsIncomeExpense(transactions).months,
+    [transactions],
   );
   const rosterPlayers = useMemo(
     () => players.map((player) => ({ ...player, status: effectivePlayerStatus(player) })),
@@ -194,48 +182,30 @@ export default function DashboardPage() {
             </Card.Content>
           </Card>
 
-          <Table>
-            <Table.ScrollContainer>
-              <Table.Content
-                aria-label="Recent transactions"
-                sortDescriptor={transactionSort}
-                onSortChange={(descriptor) => onTableSort(descriptor, setTransactionSort)}
-              >
-                <Table.Header>
-                  <SortableColumn id="date" label="Date" isRowHeader />
-                  <SortableColumn id="item" label="Item" />
-                  <SortableColumn id="type" label="Type" />
-                  <SortableColumn id="amount" label="Amount" />
-                  <SortableColumn id="notes" label="Notes" />
-                </Table.Header>
-                <Table.Body>
-                  {recentTxRows.length === 0 ? (
-                    <Table.Row>
-                      <Table.Cell>No transactions yet.</Table.Cell>
-                      <Table.Cell />
-                      <Table.Cell />
-                      <Table.Cell />
-                      <Table.Cell />
-                    </Table.Row>
-                  ) : (
-                    recentTxRows.map((row) => (
-                      <Table.Row key={row.id}>
-                        <Table.Cell>{row.date}</Table.Cell>
-                        <Table.Cell>{row.item}</Table.Cell>
-                        <Table.Cell>
-                          <Chip color={row.type === "income" ? "success" : "danger"} size="sm" variant="soft">
-                            {row.type === "income" ? "Income" : "Expense"}
-                          </Chip>
-                        </Table.Cell>
-                        <Table.Cell>{formatUsdInteger(row.amount) ?? row.amount}</Table.Cell>
-                        <Table.Cell>{row.notes || "–"}</Table.Cell>
-                      </Table.Row>
-                    ))
-                  )}
-                </Table.Body>
-              </Table.Content>
-            </Table.ScrollContainer>
-          </Table>
+          <Card>
+            <Card.Header>
+              <Card.Title>Income and expense</Card.Title>
+            </Card.Header>
+            <Card.Content>
+              {monthlyBalanceRows.length === 0 ? (
+                <p className="muted">No transactions yet.</p>
+              ) : (
+                <div className="income-expense-trend" data-testid="income-expense-trend-chart">
+                  <ul className="income-expense-trend-legend" aria-label="Income and expense legend">
+                    {incomeExpenseTrendLines().map((line) => (
+                      <li key={line.key}>
+                        <span className="income-expense-trend-swatch" style={{ background: line.stroke }} />
+                        {line.name}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="dash-bar-chart">
+                    <IncomeExpenseLineChart data={incomeExpenseTrend} />
+                  </div>
+                </div>
+              )}
+            </Card.Content>
+          </Card>
         </div>
       </section>
 

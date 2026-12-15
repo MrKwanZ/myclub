@@ -6,13 +6,24 @@ import { AdminScreen } from "../screens/AdminScreen";
 import { FinanceScreen } from "../screens/FinanceScreen";
 import { InventoryScreen } from "../screens/InventoryScreen";
 import { LineupScreen } from "../screens/LineupScreen";
-import { ManagerDashboardScreen } from "../screens/ManagerDashboardScreen";
 import { RosterListScreen } from "../screens/RosterListScreen";
 import { useSession } from "../session";
 
 jest.mock("../session", () => ({
   useSession: jest.fn(),
 }));
+
+jest.mock("@react-navigation/native", () => {
+  const React = require("react") as typeof import("react");
+  return {
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      React.useEffect(() => {
+        const cleanup = effect();
+        return typeof cleanup === "function" ? cleanup : undefined;
+      }, [effect]);
+    },
+  };
+});
 
 const samplePlayers: Player[] = [
   {
@@ -106,51 +117,6 @@ describe("Manager & Super Admin screens", () => {
     });
   });
 
-  it("renders ManagerDashboardScreen metrics and publishes announcements", async () => {
-    jest.spyOn(api, "dashboard").mockResolvedValue({
-      playerCount: 18,
-      attendanceRate: 82,
-      attendanceWindowDays: 30,
-      wins: 6,
-      losses: 2,
-      draws: 1,
-      balance: "1450",
-      income: "2500",
-      expense: "1050",
-      topScorers: [{ id: "p3", name: "Striker Nine", total: 8 }],
-      topAssists: [{ id: "p3", name: "Striker Nine", total: 3 }],
-      injured: [{ id: "p3", name: "Striker Nine", injuryArea: "Ankle", expectedReturnDate: "2026-12-20" }],
-      incoming: [],
-      pastResults: [],
-      upcoming: [],
-    });
-    jest.spyOn(api, "transactions").mockResolvedValue({
-      balance: "1450",
-      transactions: [
-        { id: "t1", type: "income", amount: "500", date: "2026-12-01", item: "Dues", notes: "" },
-      ],
-    });
-    const announceSpy = jest
-      .spyOn(api, "createAnnouncement")
-      .mockResolvedValue({ announcement: { id: "a1", clubId: "c1", title: "Cup Final", content: "Be ready!" } });
-
-    await render(<ManagerDashboardScreen />);
-    await waitFor(() => expect(screen.getByText("$1,450")).toBeTruthy());
-    expect(screen.getByText("18")).toBeTruthy();
-    expect(screen.getByText("82%")).toBeTruthy();
-
-    await fireEvent.press(screen.getByLabelText("Announce"));
-    await waitFor(() => expect(screen.getByText("Publish Announcement")).toBeTruthy());
-
-    await fireEvent.changeText(screen.getByPlaceholderText("Matchday Reminder"), "Cup Final");
-    await fireEvent.changeText(screen.getByPlaceholderText("Arrive 30 minutes before kickoff with home kit."), "Be ready!");
-    await fireEvent.press(screen.getByText("Publish"));
-
-    await waitFor(() =>
-      expect(announceSpy).toHaveBeenCalledWith("tok_mgr", "c1", { title: "Cup Final", content: "Be ready!" }),
-    );
-  });
-
   it("filters RosterListScreen by search and opens PlayerDetail callback", async () => {
     jest.spyOn(api, "players").mockResolvedValue({ players: samplePlayers });
     const onSelect = jest.fn();
@@ -200,16 +166,20 @@ describe("Manager & Super Admin screens", () => {
         <LineupScreen />
       </GestureHandlerRootView>,
     );
-    await waitFor(() => expect(screen.getByText("Keeper One")).toBeTruthy());
+    await waitFor(() => expect(screen.getByLabelText("Lineup options")).toBeTruthy());
+    await fireEvent.press(screen.getByLabelText("Lineup options"));
+    await waitFor(() => expect(screen.getByLabelText("Keeper One")).toBeTruthy());
 
-    await fireEvent.press(screen.getByText("Keeper One"));
-    await fireEvent.press(screen.getByText("Keeper Two"));
+    await fireEvent.press(screen.getByLabelText("Keeper One"));
+    await fireEvent.press(screen.getByLabelText("Keeper Two"));
     await waitFor(() =>
       expect(screen.getByText("Only 1 player(s) allowed in Goalkeeper position")).toBeTruthy(),
     );
 
-    await fireEvent.press(screen.getByText("Striker Nine"));
+    await fireEvent.press(screen.getByLabelText("Striker Nine"));
+    await fireEvent.press(screen.getByText("Done"));
     await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    await fireEvent.press(screen.getByText("As matchday lineup"));
     await waitFor(() => expect(screen.getByText("Sunday Derby")).toBeTruthy());
     await fireEvent.press(screen.getByText("Save Lineup"));
 

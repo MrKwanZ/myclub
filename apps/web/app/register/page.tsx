@@ -352,7 +352,12 @@ export default function RegisterPage() {
       }
       if (!draft.imported) {
         const payload = importBody();
-        if (payload) await api.importClubData(draft.token, draft.clubId, payload);
+        if (payload) {
+          const result = await api.importClubData(draft.token, draft.clubId, payload);
+          if ("duplicatePlayers" in result) {
+            throw new Error("A shirt number in the roster file is already used. Import that file from Roster to update the existing players.");
+          }
+        }
         draft = { ...draft, imported: true };
         createdRef.current = draft;
       }
