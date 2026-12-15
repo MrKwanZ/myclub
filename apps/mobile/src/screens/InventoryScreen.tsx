@@ -6,10 +6,11 @@ import {
   type InventoryItem,
   type InventoryType,
 } from "@myclub/shared";
-import { Edit2, Plus, Trash2 } from "lucide-react-native";
+import { Edit2, Trash2 } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ApiError, api } from "../api";
+import { useCreateActions } from "../createActions";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
 import { DataTable, NumberField } from "../heroui-adapt";
@@ -27,6 +28,7 @@ import {
 
 export function InventoryScreen() {
   const session = useSession();
+  const { revision } = useCreateActions();
   const { colors } = useTheme();
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -56,7 +58,7 @@ export function InventoryScreen() {
   useEffect(() => {
     setError(null);
     load().catch((err) => setError(err instanceof Error ? err.message : "Could not load inventory."));
-  }, [load]);
+  }, [load, revision]);
 
   const rows = useMemo(
     () =>
@@ -67,16 +69,6 @@ export function InventoryScreen() {
       ),
     [items, search, types, sort],
   );
-
-  function openCreate() {
-    setEditing(null);
-    setItem("");
-    setType("Ball");
-    setQuantity("1");
-    setNotes("");
-    setFormError(null);
-    setModalOpen(true);
-  }
 
   function openEdit(row: InventoryItem) {
     setEditing(row);
@@ -154,15 +146,7 @@ export function InventoryScreen() {
         />
       }
     >
-      <View style={styles.spread}>
-        <Text style={[styles.title, { color: colors.ink }]}>Inventory ({rows.length})</Text>
-        <Button
-          label="Add"
-          compact
-          icon={<Plus size={15} color={colors.onPrimary} />}
-          onPress={openCreate}
-        />
-      </View>
+      <Text style={[styles.title, { color: colors.ink }]}>Inventory ({rows.length})</Text>
 
       {error ? <Banner text={error} /> : null}
 

@@ -2,6 +2,7 @@ import type { Player, PlayerDetail } from "@myclub/shared";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { api } from "../api";
+import { AddPlayerModal } from "../components/AddPlayerModal";
 import { PlayerDetailScreen, attendanceMissesTarget } from "../screens/PlayerDetailScreen";
 import { RosterListScreen } from "../screens/RosterListScreen";
 import { useSession } from "../session";
@@ -92,7 +93,7 @@ describe("RosterListScreen", () => {
     expect(screen.getByText("Roster")).toBeTruthy();
     expect(screen.queryByText(/Roster \(/)).toBeNull();
     expect(screen.queryByLabelText("Add")).toBeNull();
-    expect(screen.getByLabelText("Add Player")).toBeTruthy();
+    expect(screen.queryByLabelText("Add Player")).toBeNull();
     expect(screen.getByLabelText("Filter")).toBeTruthy();
     expect(screen.getByLabelText("Import")).toBeTruthy();
 
@@ -108,10 +109,7 @@ describe("RosterListScreen", () => {
   });
 
   it("starts the add form empty, hides saves, and shows a name error", async () => {
-    await render(<RosterListScreen />);
-    await waitFor(() => expect(screen.getByLabelText("Add Player")).toBeTruthy());
-
-    await fireEvent.press(screen.getByLabelText("Add Player"));
+    await render(<AddPlayerModal visible onClose={() => {}} />);
     expect(await screen.findByText("Player Name")).toBeTruthy();
     expect(screen.queryByLabelText("Decrease Goals")).toBeNull();
     expect(screen.queryByLabelText("Saves")).toBeNull();
@@ -120,8 +118,7 @@ describe("RosterListScreen", () => {
     await fireEvent.press(keepers[keepers.length - 1]);
     expect(await screen.findByLabelText("Saves")).toBeTruthy();
 
-    const submit = screen.getAllByText("Add Player");
-    await fireEvent.press(submit[submit.length - 1]);
+    await fireEvent.press(screen.getByLabelText("Add"));
     await waitFor(() => expect(screen.getByText("Name is required.")).toBeTruthy());
   });
 

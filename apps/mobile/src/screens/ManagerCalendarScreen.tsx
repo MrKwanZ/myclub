@@ -15,6 +15,7 @@ import { Edit2, RectangleCircle, Trash2, Upload } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { ApiError, api } from "../api";
+import { useCreateActions } from "../createActions";
 import { CsvImportModal } from "../components/CsvImportModal";
 import { LineupPreviewModal } from "../components/LineupPitch";
 import { DatePickerField, MonthCalendar, NumberField } from "../heroui-adapt";
@@ -64,6 +65,7 @@ export function missingEventFields(input: {
 
 export function ManagerCalendarScreen({ initialDate }: { initialDate?: string }) {
   const session = useSession();
+  const { revision } = useCreateActions();
   const { colors } = useTheme();
   const now = new Date();
   const [cursor, setCursor] = useState(() => {
@@ -127,7 +129,7 @@ export function ManagerCalendarScreen({ initialDate }: { initialDate?: string })
     load().catch((err: unknown) => {
       setError(err instanceof Error ? err.message : "Could not load calendar.");
     });
-  }, [load]);
+  }, [load, revision]);
 
   async function onDelete() {
     if (!session.token || !session.clubId || !deleting) return;
@@ -220,7 +222,7 @@ export function ManagerCalendarScreen({ initialDate }: { initialDate?: string })
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.canvasSoft }} contentContainerStyle={styles.content}>
       <View style={styles.spread}>
-        <Text style={[styles.title, { color: colors.ink }]}>Calendar</Text>
+        <Text style={[styles.title, { color: colors.ink }]}>Events</Text>
         <Button
           label="Import"
           kind="utility"

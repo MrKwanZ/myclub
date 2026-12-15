@@ -1,6 +1,6 @@
 import { userInitials } from "@myclub/shared";
 import { ArrowDown, ArrowUp } from "lucide-react-native";
-import { forwardRef, useState, type ComponentRef, type ReactNode } from "react";
+import { forwardRef, useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -9,8 +9,10 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TurboModuleRegistry,
   useWindowDimensions,
   View,
+  type ScrollViewInstance,
   type StyleProp,
   type TextInputProps,
   type ViewStyle,
@@ -18,6 +20,7 @@ import {
 import {
   Alert,
   Avatar,
+  BottomSheet,
   Button as HeroButton,
   Card as HeroCard,
   Chip,
@@ -34,6 +37,7 @@ import {
   Tabs,
   TextArea,
   TextField,
+  type BottomSheetRef,
 } from "heroui-native";
 import { useTheme } from "./theme";
 
@@ -397,22 +401,122 @@ export function SearchSortBar({
   );
 }
 
-export function ModalSheet({
-  visible,
-  title,
-  onClose,
-  children,
-  footer,
-  placement = "center",
-}: {
+type SheetPanelProps = {
   visible: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
-  /** `bottom` pins the dialog to the screen edge, the sheet used when the native BottomSheet module is unavailable. */
-  placement?: "center" | "bottom";
-}) {
+  /** Control pinned to the upper left of the sheet, beside the close button. */
+  leading?: ReactNode;
+};
+
+/**
+ * TrueSheet's JS package throws while loading when its native module is absent.
+ * Expo Go has no TrueSheet binary, and HeroUI then reports the package as missing.
+ * Web uses TrueSheet's web build, which does not need that native module.
+ */
+function trueSheetIsLinked() {
+  return Platform.OS === "web" || TurboModuleRegistry.get("TrueSheetModule") != null;
+}
+
+/**
+ * Presents a native bottom sheet through HeroUI Native BottomSheet (TrueSheet).
+ * `visible` calls present and dismiss; dragging the sheet closed calls `onClose`.
+ * Expo Go, which cannot link TrueSheet, uses the same content in a bottom dialog.
+ */
+export function BottomSheetPanel(props: SheetPanelProps) {
+  if (!trueSheetIsLinked()) return <DialogSheet {...props} placement="bottom" />;
+  return <NativeBottomSheet {...props} />;
+}
+
+function NativeBottomSheet({
+  visible,
+  title,
+  onClose,
+  children,
+  footer,
+  leading,
+}: SheetPanelProps) {
+  const { height } = useWindowDimensions();
+  const sheetRef = useRef<BottomSheetRef>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  /** Skips dismiss while the sheet is already closed, which TrueSheet warns about. */
+  const isPresentedRef = useRef(false);
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+
+  useEffect(() => {
+    if (visible) {
+      isPresentedRef.current = true;
+      sheetRef.current?.present();
+    } else if (isPresentedRef.current) {
+      sheetRef.current?.dismiss();
+    }
+  }, [visible]);
+
+  const handleDidDismiss = useCallback(() => {
+    isPresentedRef.current = false;
+    if (visibleRef.current) onClose();
+  }, [onClose]);
+
+  return (
+    <BottomSheet
+      ref={sheetRef}
+      scrollableRef={scrollRef as RefObject<ScrollViewInstance | null>}
+      onDidDismiss={handleDidDismiss}
+    >
+      <BottomSheet.Content>
+        <BottomSheet.Header>
+          {leading ? (
+            <View style={styles.sheetHeading}>
+              <View style={styles.modalHeader}>
+                <View style={styles.flex}>{leading}</View>
+                <BottomSheet.Close accessibilityLabel="Close" />
+              </View>
+              {title ? <BottomSheet.Title>{title}</BottomSheet.Title> : null}
+            </View>
+          ) : (
+            <View style={styles.modalHeader}>
+              <BottomSheet.Title style={styles.flex}>{title}</BottomSheet.Title>
+              <BottomSheet.Close accessibilityLabel="Close" />
+            </View>
+          )}
+          <Separator />
+        </BottomSheet.Header>
+        <BottomSheet.Body>
+          <ScrollView
+            ref={scrollRef}
+            style={{ maxHeight: Math.max(240, Math.round(height * 0.55)) }}
+            contentContainerStyle={styles.modalBody}
+            keyboardShouldPersistTaps="handled"
+          >
+            {children}
+          </ScrollView>
+        </BottomSheet.Body>
+        {footer ? (
+          <BottomSheet.Footer isSticky>
+            <View style={styles.modalFooter}>{footer}</View>
+          </BottomSheet.Footer>
+        ) : null}
+      </BottomSheet.Content>
+    </BottomSheet>
+  );
+}
+
+export function ModalSheet(props: SheetPanelProps) {
+  return <DialogSheet {...props} placement="center" />;
+}
+
+function DialogSheet({
+  visible,
+  title,
+  onClose,
+  children,
+  footer,
+  leading,
+  placement,
+}: SheetPanelProps & { placement: "center" | "bottom" }) {
   const { height } = useWindowDimensions();
   const bottom = placement === "bottom";
   return (
@@ -424,10 +528,20 @@ export function ModalSheet({
           style={bottom ? styles.sheetAvoid : styles.modalAvoid}
         >
           <Dialog.Content style={bottom ? styles.sheetContent : styles.dialogContent}>
-            <View style={styles.modalHeader}>
-              <Dialog.Title style={styles.flex}>{title}</Dialog.Title>
-              <CloseButton accessibilityLabel="Close" onPress={onClose} />
-            </View>
+            {leading ? (
+              <View style={styles.sheetHeading}>
+                <View style={styles.modalHeader}>
+                  <View style={styles.flex}>{leading}</View>
+                  <CloseButton accessibilityLabel="Close" onPress={onClose} />
+                </View>
+                {title ? <Dialog.Title>{title}</Dialog.Title> : null}
+              </View>
+            ) : (
+              <View style={styles.modalHeader}>
+                <Dialog.Title style={styles.flex}>{title}</Dialog.Title>
+                <CloseButton accessibilityLabel="Close" onPress={onClose} />
+              </View>
+            )}
             <Separator />
             <ScrollView
               style={{ maxHeight: Math.max(240, Math.round(height * 0.55)) }}
@@ -536,6 +650,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 12,
   },
+  sheetHeading: { gap: 8 },
   modalBody: { gap: 14, paddingBottom: 8 },
   modalFooter: { flexDirection: "row", gap: 10 },
   dialogActions: { flexDirection: "row", gap: 10, marginTop: 4 },

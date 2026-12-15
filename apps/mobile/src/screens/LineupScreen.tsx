@@ -27,6 +27,7 @@ import {
   Card,
   ConfirmDialog,
   EmptyState,
+  BottomSheetPanel,
   LoadingView,
   ModalSheet,
   Pill,
@@ -317,9 +318,8 @@ export function LineupScreen() {
         </View>
       </View>
 
-      <ModalSheet
+      <BottomSheetPanel
         visible={optionsOpen}
-        placement="bottom"
         title="Jersey and players"
         onClose={() => setOptionsOpen(false)}
         footer={
@@ -406,7 +406,7 @@ export function LineupScreen() {
             </ListGroup>
           </ScrollView>
         )}
-      </ModalSheet>
+      </BottomSheetPanel>
 
       <ConfirmDialog
         visible={resetOpen}

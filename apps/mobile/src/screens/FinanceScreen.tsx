@@ -16,6 +16,7 @@ import { Edit2, SlidersHorizontal, Trash2, Upload } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { ApiError, api } from "../api";
+import { useCreateActions } from "../createActions";
 import { DualBarChart } from "../components/Charts";
 import { CsvImportModal } from "../components/CsvImportModal";
 import { DataTable, DatePickerField, DateRangeField, NumberField } from "../heroui-adapt";
@@ -63,6 +64,7 @@ function sliderNumber(value: number | number[]) {
 
 export function FinanceScreen() {
   const session = useSession();
+  const { revision } = useCreateActions();
   const { colors } = useTheme();
   const [balance, setBalance] = useState("0");
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -103,7 +105,7 @@ export function FinanceScreen() {
   useEffect(() => {
     setError(null);
     load().catch((err) => setError(err instanceof Error ? err.message : "Could not load finances."));
-  }, [load]);
+  }, [load, revision]);
 
   const totals = useMemo(() => {
     let income = 0;
@@ -181,7 +183,7 @@ export function FinanceScreen() {
   }
 
   async function onSave() {
-    if (!session.token || !session.clubId || !editing) return;
+    if (!session.token || !session.clubId) return;
     setFormError(null);
     const checked = transactionWriteSchema.safeParse({
       type,
@@ -196,7 +198,11 @@ export function FinanceScreen() {
     }
     setPending(true);
     try {
-      await api.updateTransaction(session.token, session.clubId, editing.id, checked.data);
+      if (editing) {
+        await api.updateTransaction(session.token, session.clubId, editing.id, checked.data);
+      } else {
+        await api.createTransaction(session.token, session.clubId, checked.data);
+      }
       setModalOpen(false);
       await load();
     } catch (err) {
@@ -470,7 +476,7 @@ export function FinanceScreen() {
 
       <ModalSheet
         visible={modalOpen}
-        title="Edit Transaction"
+        title={editing ? "Edit Transaction" : "New Transaction"}
         onClose={() => setModalOpen(false)}
         footer={
           <>

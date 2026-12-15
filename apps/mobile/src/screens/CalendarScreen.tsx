@@ -107,7 +107,7 @@ export function CalendarScreen({ initialDate }: { initialDate?: string }) {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.canvasSoft }} contentContainerStyle={styles.content}>
-      <Text style={[styles.title, { color: colors.ink }]}>Calendar</Text>
+      <Text style={[styles.title, { color: colors.ink }]}>Events</Text>
       {error ? <Banner text={error} /> : null}
       <MonthCalendar
         accessibilityLabel="Club calendar"

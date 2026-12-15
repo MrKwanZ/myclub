@@ -10,6 +10,7 @@ jest.mock("heroui-native", () => {
   const { Pressable, Text, TextInput, View } = require("react-native");
   const TabsContext = mockReact.createContext({});
   const SearchContext = mockReact.createContext({ text: "", setText: () => {} });
+  const SheetContext = mockReact.createContext({ dismiss: () => {} });
 
   function renderChildren(children: unknown, onPress?: () => void): unknown {
     if (typeof children === "string" || typeof children === "number") {
@@ -183,14 +184,18 @@ jest.mock("heroui-native", () => {
 
   const ListGroup = host("ListGroup", "view");
   ListGroup.Item = function ListGroupItem(props: Record<string, unknown>) {
+    const onPress = () => {
+      if (typeof props.onPress === "function") props.onPress();
+    };
     return mockReact.createElement(
       Pressable,
       {
+        accessibilityRole: "button",
         accessibilityLabel: props.accessibilityLabel,
         accessibilityState: props.accessibilityState,
-        onPress: props.onPress,
+        onPress,
       },
-      props.children,
+      renderChildren(props.children, onPress),
     );
   };
   ListGroup.ItemContent = host("ListGroup.ItemContent", "view");
@@ -199,8 +204,75 @@ jest.mock("heroui-native", () => {
   ListGroup.ItemPrefix = host("ListGroup.ItemPrefix", "view");
   ListGroup.ItemSuffix = host("ListGroup.ItemSuffix", "view");
 
+  function ControlField(props: Record<string, unknown>) {
+    const onPress = () => {
+      const change = props.onSelectedChange;
+      if (typeof change === "function") change(!props.isSelected);
+    };
+    return mockReact.createElement(
+      Pressable,
+      {
+        accessibilityRole: "switch",
+        accessibilityLabel: props.accessibilityLabel,
+        accessibilityState: { checked: Boolean(props.isSelected), disabled: Boolean(props.isDisabled) },
+        onPress,
+      },
+      renderChildren(props.children, onPress),
+    );
+  }
+  ControlField.Indicator = host("ControlField.Indicator", "view");
+
+  const BottomSheet = mockReact.forwardRef(function BottomSheetMock(
+    props: Record<string, unknown>,
+    ref: unknown,
+  ) {
+    const [open, setOpen] = mockReact.useState(false);
+    const propsRef = mockReact.useRef(props);
+    propsRef.current = props;
+    const dismiss = () => {
+      setOpen(false);
+      const onDidDismiss = propsRef.current.onDidDismiss;
+      if (typeof onDidDismiss === "function") onDidDismiss({});
+    };
+    mockReact.useImperativeHandle(ref, () => ({
+      present: () => setOpen(true),
+      resize: () => {},
+      dismiss,
+      dismissStack: dismiss,
+    }));
+    if (!open) return null;
+    return mockReact.createElement(
+      SheetContext.Provider,
+      { value: { dismiss } },
+      mockReact.createElement(View, null, props.children),
+    );
+  });
+  BottomSheet.Content = host("BottomSheet.Content", "view");
+  BottomSheet.Header = host("BottomSheet.Header", "view");
+  BottomSheet.Body = host("BottomSheet.Body", "view");
+  BottomSheet.Footer = host("BottomSheet.Footer", "view");
+  BottomSheet.Title = host("BottomSheet.Title", "text");
+  BottomSheet.Description = host("BottomSheet.Description", "text");
+  BottomSheet.Close = function BottomSheetClose(props: Record<string, unknown>) {
+    const sheet = mockReact.useContext(SheetContext);
+    const onPress = () => {
+      sheet.dismiss();
+      if (typeof props.onPress === "function") props.onPress();
+    };
+    return mockReact.createElement(
+      Pressable,
+      {
+        accessibilityRole: "button",
+        accessibilityLabel: props.accessibilityLabel ?? "Close",
+        onPress,
+      },
+      props.children,
+    );
+  };
+
   return {
     HeroUINativeProvider: ({ children }: { children: unknown }) => children,
+    BottomSheet,
     Button,
     Card,
     Chip,
@@ -228,6 +300,7 @@ jest.mock("heroui-native", () => {
     })(),
     Menu,
     ListGroup,
+    ControlField,
     TextArea: host("TextArea", "input"),
     TextField: host("TextField", "view"),
   };
@@ -236,11 +309,19 @@ jest.mock("heroui-native", () => {
 jest.mock("react-native-safe-area-context", () => {
   const mockReact = require("react");
   const { View } = require("react-native");
+  const insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  const frame = { x: 0, y: 0, width: 390, height: 844 };
+  const SafeAreaInsetsContext = mockReact.createContext(insets);
+  const SafeAreaFrameContext = mockReact.createContext(frame);
   return {
     SafeAreaProvider: ({ children }: { children: unknown }) => children,
     SafeAreaView: ({ children, ...props }: { children: unknown }) =>
       mockReact.createElement(View, props, children),
-    useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+    useSafeAreaInsets: () => mockReact.useContext(SafeAreaInsetsContext),
+    useSafeAreaFrame: () => mockReact.useContext(SafeAreaFrameContext),
+    SafeAreaInsetsContext,
+    SafeAreaFrameContext,
+    initialWindowMetrics: { insets, frame },
   };
 });
 
