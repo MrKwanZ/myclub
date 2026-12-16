@@ -64,8 +64,10 @@ describe("SettingsScreen", () => {
     expect(screen.getByRole("button", { name: "Appearance" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Matches" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Attendance" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Switch Clubs" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Create Club" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Switch Clubs" })).toBeNull();
     expect(screen.getByRole("button", { name: "Sign Out" })).toBeTruthy();
+    expect(screen.queryByText("Notifications")).toBeNull();
     expect(screen.getByLabelText("CircleUserRound")).toBeTruthy();
     expect(screen.getByLabelText("House")).toBeTruthy();
     expect(screen.getByLabelText("Bell")).toBeTruthy();
@@ -96,24 +98,16 @@ describe("SettingsScreen", () => {
     expect(signOut).toHaveBeenCalledTimes(1);
   });
 
-  it("lists the user’s clubs in a bottom sheet and can create a club", async () => {
+  it("opens Create Club from Settings and does not list clubs to switch", async () => {
     await render(<SettingsScreen {...links} />);
 
     expect(screen.queryByText("Westside United")).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: "Switch Clubs" }));
-
-    expect(screen.getAllByText("Switch Clubs").length).toBeGreaterThan(1);
-    expect(screen.getByText("Eastside FC")).toBeTruthy();
-    expect(screen.getByText("Westside United")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Create Club" })).toBeTruthy();
+    expect(screen.queryByText("Switch Clubs")).toBeNull();
     expect(screen.getByLabelText("CirclePlus")).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole("button", { name: "Westside United" }));
-    expect(setClubId).toHaveBeenCalledWith("c2");
-
-    await fireEvent.press(screen.getByRole("button", { name: "Switch Clubs" }));
     await fireEvent.press(screen.getByRole("button", { name: "Create Club" }));
     expect(links.onCreateClub).toHaveBeenCalledTimes(1);
+    expect(setClubId).not.toHaveBeenCalled();
   });
 });
 

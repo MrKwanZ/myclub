@@ -1,6 +1,4 @@
-import { roleLabel } from "@myclub/shared";
 import {
-  ArrowLeftRight,
   Bell,
   CircleCheckBig,
   CirclePlus,
@@ -11,12 +9,12 @@ import {
   Shield,
   Trophy,
 } from "lucide-react-native";
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { ListGroup, Separator } from "heroui-native";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
-import { BottomSheetPanel, Button } from "../ui";
+import { Button } from "../ui";
 
 export type SettingsLinks = {
   onOpenAccount: () => void;
@@ -26,7 +24,6 @@ export type SettingsLinks = {
   onOpenMatches: () => void;
   onOpenAttendance: () => void;
   onCreateClub: () => void;
-  onOpenNotifications?: () => void;
   onOpenAdmin?: () => void;
   onOpenPrivacy?: () => void;
 };
@@ -37,22 +34,13 @@ type SettingsRow = {
   onPress: () => void;
 };
 
-/** Settings home: grouped destinations, club switching, and sign out. */
+/** Settings home: grouped destinations and sign out. Clubs are switched from the header. */
 export function SettingsScreen(links: SettingsLinks) {
   const session = useSession();
   const { colors } = useTheme();
-  const [clubsOpen, setClubsOpen] = useState(false);
   const iconColor = colors.ink;
 
-  const you: SettingsRow[] = [];
-  if (links.onOpenNotifications) {
-    you.push({
-      label: "Notifications",
-      icon: <Bell size={22} color={iconColor} />,
-      onPress: links.onOpenNotifications,
-    });
-  }
-  you.push(
+  const you: SettingsRow[] = [
     {
       label: "Account",
       icon: <CircleUserRound size={22} color={iconColor} />,
@@ -68,7 +56,7 @@ export function SettingsScreen(links: SettingsLinks) {
       icon: <Bell size={22} color={iconColor} />,
       onPress: links.onOpenAttendanceAlert,
     },
-  );
+  ];
 
   const tools: SettingsRow[] = [];
   if (links.onOpenAdmin) {
@@ -120,9 +108,9 @@ export function SettingsScreen(links: SettingsLinks) {
         label="Account"
         items={[
           {
-            label: "Switch Clubs",
-            icon: <ArrowLeftRight size={22} color={iconColor} />,
-            onPress: () => setClubsOpen(true),
+            label: "Create Club",
+            icon: <CirclePlus size={22} color={iconColor} />,
+            onPress: links.onCreateClub,
           },
         ]}
       />
@@ -136,52 +124,6 @@ export function SettingsScreen(links: SettingsLinks) {
         iconPlacement="leading"
         onPress={() => void session.signOut()}
       />
-
-      <BottomSheetPanel
-        visible={clubsOpen}
-        title="Switch Clubs"
-        onClose={() => setClubsOpen(false)}
-      >
-        <ListGroup accessibilityLabel="Your clubs">
-          {session.clubOptions.map((club, index) => {
-            const active = club.clubId === session.clubId;
-            return (
-              <View key={club.clubId}>
-                {index > 0 ? <Separator /> : null}
-                <ListGroup.Item
-                  accessibilityLabel={club.name}
-                  onPress={() => {
-                    void session.setClubId(club.clubId);
-                    setClubsOpen(false);
-                  }}
-                >
-                  <ListGroup.ItemContent>
-                    <ListGroup.ItemTitle>{club.name}</ListGroup.ItemTitle>
-                    <ListGroup.ItemDescription>{roleLabel(club.role)}</ListGroup.ItemDescription>
-                  </ListGroup.ItemContent>
-                  {active ? (
-                    <ListGroup.ItemSuffix>
-                      <Text style={{ color: colors.primary, fontWeight: "700" }}>Active</Text>
-                    </ListGroup.ItemSuffix>
-                  ) : (
-                    <ListGroup.ItemSuffix />
-                  )}
-                </ListGroup.Item>
-              </View>
-            );
-          })}
-        </ListGroup>
-        <Button
-          label="Create Club"
-          kind="utility"
-          icon={<CirclePlus size={18} color={colors.ink} />}
-          iconPlacement="leading"
-          onPress={() => {
-            setClubsOpen(false);
-            links.onCreateClub();
-          }}
-        />
-      </BottomSheetPanel>
     </ScrollView>
   );
 }

@@ -156,7 +156,8 @@ describe("floating add button", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Back" }));
     expect(await screen.findByLabelText("Add")).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.press(screen.getByLabelText("Eastside FC club"));
+    await fireEvent.press(await screen.findByRole("button", { name: "Settings" }));
     expect(await screen.findByRole("header", { name: "Settings" })).toBeTruthy();
     expect(screen.queryByText("Lineup")).toBeNull();
     expect(screen.queryByLabelText("Add")).toBeNull();

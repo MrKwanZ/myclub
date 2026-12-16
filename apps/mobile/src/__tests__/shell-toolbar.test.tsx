@@ -84,9 +84,10 @@ describe("mobile toolbar", () => {
     session("manager");
     await render(<Shell />);
 
-    await fireEvent.press(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.press(screen.getByLabelText("Eastside FC club"));
+    await fireEvent.press(await screen.findByRole("button", { name: "Settings" }));
     expect(await screen.findByRole("header", { name: "Settings" })).toBeTruthy();
-    expect(screen.getByText("Notifications")).toBeTruthy();
+    expect(screen.queryByText("Notifications")).toBeNull();
     expect(screen.queryByText("Lineup")).toBeNull();
     expect(screen.queryByRole("button", { name: "Finance" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Inventory" })).toBeNull();

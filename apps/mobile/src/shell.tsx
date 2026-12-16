@@ -7,14 +7,13 @@ import {
 } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Calendar, CreditCard, FileUser, Gauge, Package } from "lucide-react-native";
-import { createContext, useContext, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AnnouncementModal } from "./components/AnnouncementModal";
 import { ClubHeader } from "./components/ClubHeader";
 import { CreateRecordHost } from "./components/CreateRecordHost";
 import { FloatingAddButton, type FloatingAction } from "./components/FloatingAddButton";
-import { NotificationCentreModal } from "./components/NotificationCentreModal";
 import { CreateActionsProvider, useCreateActions, useOpenCreate } from "./createActions";
 import type {
   AuthStackParamList,
@@ -54,8 +53,6 @@ const PlayerTab = createBottomTabNavigator<PlayerTabParamList>();
 const ManagerTab = createBottomTabNavigator<ManagerTabParamList>();
 const RosterStack = createNativeStackNavigator<RosterStackParamList>();
 const ClubStack = createNativeStackNavigator<ClubStackParamList>();
-
-const ChromeContext = createContext({ openNotifications: () => {} });
 
 function useNavTheme() {
   const { colors, isDark } = useTheme();
@@ -239,7 +236,6 @@ function PlayerTabs() {
 
 function ClubNavigator() {
   const session = useSession();
-  const chrome = useContext(ChromeContext);
   return (
     <ClubStack.Navigator screenOptions={{ headerShown: false }}>
       <ClubStack.Screen name="HomeTabs">
@@ -248,7 +244,6 @@ function ClubNavigator() {
       <ClubStack.Screen name="SettingsHome">
         {({ navigation }) => (
           <SettingsScreen
-            onOpenNotifications={chrome.openNotifications}
             onOpenAccount={() => navigation.navigate("AccountSettings")}
             onOpenClub={() => navigation.navigate("ClubSettings")}
             onOpenAttendanceAlert={() => navigation.navigate("AttendanceAlert")}
@@ -301,10 +296,8 @@ function ClubShell() {
   const navTheme = useNavTheme();
   const navRef = useNavigationContainerRef<ClubStackParamList>();
 
-  const [notifOpen, setNotifOpen] = useState(false);
   const [headerTitle, setHeaderTitle] = useState<string | null>(null);
   const [routeName, setRouteName] = useState<string | undefined>(undefined);
-  const chrome = useMemo(() => ({ openNotifications: () => setNotifOpen(true) }), []);
 
   function syncHeader(name: string | undefined) {
     setRouteName(name);
@@ -321,10 +314,6 @@ function ClubShell() {
 
   function openSettings() {
     if (navRef.isReady()) navRef.navigate("SettingsHome");
-  }
-
-  function openClubSettings() {
-    if (navRef.isReady()) navRef.navigate("ClubSettings");
   }
 
   function handleNotificationNavigate(target: { kind: "attendance" | "calendar"; eventDate?: string | null }) {
@@ -344,7 +333,6 @@ function ClubShell() {
   }
 
   return (
-    <ChromeContext.Provider value={chrome}>
       <View style={{ flex: 1, backgroundColor: colors.canvasSoft }}>
         <SafeAreaView edges={["top"]} style={{ backgroundColor: "transparent" }}>
           <ClubHeader
@@ -357,7 +345,7 @@ function ClubShell() {
                 : undefined
             }
             onOpenSettings={openSettings}
-            onOpenClubSettings={openClubSettings}
+            onOpenNotification={handleNotificationNavigate}
           />
         </SafeAreaView>
 
@@ -377,13 +365,6 @@ function ClubShell() {
         ) : null}
         <AnnouncementCreateHost />
         <CreateRecordHost />
-
-        <NotificationCentreModal
-          visible={notifOpen}
-          onClose={() => setNotifOpen(false)}
-          onNavigate={handleNotificationNavigate}
-        />
       </View>
-    </ChromeContext.Provider>
   );
 }

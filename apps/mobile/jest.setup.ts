@@ -174,6 +174,49 @@ jest.mock("heroui-native", () => {
   };
   Menu.ItemTitle = host("Menu.ItemTitle", "text");
 
+  const PopoverContext = mockReact.createContext({
+    open: false,
+    setOpen: (_open: boolean) => {},
+  });
+  function Popover(props: Record<string, unknown>) {
+    const [inner, setInner] = mockReact.useState(Boolean(props.isOpen));
+    const open = props.isOpen === undefined ? inner : Boolean(props.isOpen);
+    const setOpen = (next: boolean) => {
+      setInner(next);
+      if (typeof props.onOpenChange === "function") props.onOpenChange(next);
+    };
+    return mockReact.createElement(PopoverContext.Provider, { value: { open, setOpen } }, props.children);
+  }
+  Popover.Trigger = function PopoverTrigger(props: Record<string, unknown>) {
+    const ctx = mockReact.useContext(PopoverContext);
+    const openPopover = () => ctx.setOpen(true);
+    if (props.asChild && mockReact.isValidElement(props.children)) {
+      const child = props.children as { props?: { onPress?: () => void } };
+      return mockReact.cloneElement(props.children, {
+        onPress: () => {
+          openPopover();
+          child.props?.onPress?.();
+        },
+      });
+    }
+    return mockReact.createElement(
+      Pressable,
+      { accessibilityLabel: props.accessibilityLabel, accessibilityRole: "button", onPress: openPopover },
+      props.children,
+    );
+  };
+  Popover.Portal = host("Popover.Portal", "view");
+  Popover.Overlay = host("Popover.Overlay", "view");
+  Popover.Content = function PopoverContent(props: Record<string, unknown>) {
+    const ctx = mockReact.useContext(PopoverContext);
+    if (!ctx.open) return null;
+    return mockReact.createElement(View, props, props.children);
+  };
+  Popover.Title = host("Popover.Title", "text");
+  Popover.Description = host("Popover.Description", "text");
+  Popover.Close = host("Popover.Close", "press");
+  Popover.Arrow = host("Popover.Arrow", "view");
+
   const Dialog = host("Dialog", "view");
   Dialog.Portal = host("Dialog.Portal", "view");
   Dialog.Overlay = host("Dialog.Overlay", "view");
@@ -299,6 +342,7 @@ jest.mock("heroui-native", () => {
       return Slider;
     })(),
     Menu,
+    Popover,
     ListGroup,
     ControlField,
     TextArea: host("TextArea", "input"),

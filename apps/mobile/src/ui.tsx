@@ -409,6 +409,10 @@ type SheetPanelProps = {
   footer?: ReactNode;
   /** Control pinned to the upper left of the sheet, beside the close button. */
   leading?: ReactNode;
+  /** Extra style for the sheet surface. Use it to match a screen's side padding. */
+  contentStyle?: StyleProp<ViewStyle>;
+  /** Extra classes for the native sheet surface, where CSS padding would override `contentStyle`. */
+  contentClassName?: string;
 };
 
 /**
@@ -437,6 +441,8 @@ function NativeBottomSheet({
   children,
   footer,
   leading,
+  contentStyle,
+  contentClassName,
 }: SheetPanelProps) {
   const { height } = useWindowDimensions();
   const sheetRef = useRef<BottomSheetRef>(null);
@@ -466,7 +472,7 @@ function NativeBottomSheet({
       scrollableRef={scrollRef as RefObject<ScrollViewInstance | null>}
       onDidDismiss={handleDidDismiss}
     >
-      <BottomSheet.Content>
+      <BottomSheet.Content className={contentClassName} style={contentStyle}>
         <BottomSheet.Header>
           {leading ? (
             <View style={styles.sheetHeading}>
@@ -516,6 +522,7 @@ function DialogSheet({
   footer,
   leading,
   placement,
+  contentStyle,
 }: SheetPanelProps & { placement: "center" | "bottom" }) {
   const { height } = useWindowDimensions();
   const bottom = placement === "bottom";
@@ -527,7 +534,7 @@ function DialogSheet({
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={bottom ? styles.sheetAvoid : styles.modalAvoid}
         >
-          <Dialog.Content style={bottom ? styles.sheetContent : styles.dialogContent}>
+          <Dialog.Content style={[bottom ? styles.sheetContent : styles.dialogContent, contentStyle]}>
             {leading ? (
               <View style={styles.sheetHeading}>
                 <View style={styles.modalHeader}>

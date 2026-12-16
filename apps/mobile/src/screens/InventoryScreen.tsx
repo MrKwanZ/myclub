@@ -2,29 +2,51 @@ import {
   inventoryTypes,
   inventoryWriteSchema,
   queryInventoryRows,
+  sliderCeiling,
   type ColumnSort,
+  type InventoryFilters,
   type InventoryItem,
   type InventoryType,
 } from "@myclub/shared";
-import { Edit2, Trash2 } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Label, SearchField, Slider, TagGroup } from "heroui-native";
+import { Edit2, SlidersHorizontal, Trash2 } from "lucide-react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { ApiError, api } from "../api";
 import { useCreateActions } from "../createActions";
+import { DataTable, NumberField } from "../heroui-adapt";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
-import { DataTable, NumberField } from "../heroui-adapt";
-import {
-  Banner,
-  Button,
-  ConfirmDialog,
-  EmptyState,
-  Field,
-  ModalSheet,
-  OptionChips,
-  Pill,
-  SearchSortBar,
-} from "../ui";
+import { Banner, Button, ConfirmDialog, EmptyState, Field, ModalSheet, OptionChips, Pill } from "../ui";
+import { initialInventoryCount, loadMoreInventory, shouldLoadMoreInventory } from "./inventoryPaging";
+
+const SORT_COLUMNS = [
+  { id: "item", label: "Item" },
+  { id: "type", label: "Type" },
+  { id: "quantity", label: "Quantity" },
+  { id: "notes", label: "Notes" },
+] as const;
+
+const emptyFilters: InventoryFilters = {
+  search: "",
+  name: "",
+  types: [],
+  minQuantity: null,
+  notes: "",
+};
+
+function selectedIds(keys: Iterable<string | number> | "all") {
+  if (keys === "all") return [];
+  return Array.from(keys, (key) => String(key));
+}
+
+function selectedId(keys: Iterable<string | number> | "all", fallback: string) {
+  return selectedIds(keys)[0] ?? fallback;
+}
+
+function sliderNumber(value: number | number[]) {
+  return Array.isArray(value) ? (value[0] ?? 0) : value;
+}
 
 export function InventoryScreen() {
   const session = useSession();
@@ -34,9 +56,16 @@ export function InventoryScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [search, setSearch] = useState("");
-  const [types, setTypes] = useState<string[]>([]);
+  const [filters, setFilters] = useState<InventoryFilters>(emptyFilters);
   const [sort, setSort] = useState<ColumnSort | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draft, setDraft] = useState<InventoryFilters>(emptyFilters);
+  const [draftSort, setDraftSort] = useState<ColumnSort | null>(null);
+
+  const [visibleCount, setVisibleCount] = useState(0);
+  const [pageLoading, setPageLoading] = useState(true);
+  const pageToken = useRef(0);
+  const paging = useRef(false);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<InventoryItem | null>(null);
@@ -60,15 +89,47 @@ export function InventoryScreen() {
     load().catch((err) => setError(err instanceof Error ? err.message : "Could not load inventory."));
   }, [load, revision]);
 
-  const rows = useMemo(
-    () =>
-      queryInventoryRows(
-        items,
-        { search, name: "", types, minQuantity: null, notes: "" },
-        sort,
-      ),
-    [items, search, types, sort],
+  const ordered = useMemo(() => queryInventoryRows(items, filters, sort), [items, filters, sort]);
+
+  const quantityCeiling = useMemo(
+    () => sliderCeiling(items.map((row) => row.quantity), 1, 10),
+    [items],
   );
+
+  useEffect(() => {
+    const token = ++pageToken.current;
+    paging.current = false;
+    setPageLoading(true);
+    setVisibleCount(0);
+    const timer = setTimeout(() => {
+      if (pageToken.current !== token) return;
+      setVisibleCount(initialInventoryCount(ordered.length));
+      setPageLoading(false);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [ordered]);
+
+  function openFilters() {
+    setDraft({ ...filters });
+    setDraftSort(sort);
+    setFilterOpen(true);
+  }
+
+  function onScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+    if (paging.current || pageLoading || visibleCount >= ordered.length) return;
+    if (!shouldLoadMoreInventory(contentOffset.y, layoutMeasurement.height, contentSize.height)) return;
+    const token = pageToken.current;
+    const total = ordered.length;
+    paging.current = true;
+    setPageLoading(true);
+    setTimeout(() => {
+      if (pageToken.current !== token) return;
+      setVisibleCount((current) => loadMoreInventory(current, total));
+      setPageLoading(false);
+      paging.current = false;
+    }, 250);
+  }
 
   function openEdit(row: InventoryItem) {
     setEditing(row);
@@ -124,18 +185,15 @@ export function InventoryScreen() {
     }
   }
 
-  function toggleSort(column: string) {
-    setSort((curr) =>
-      curr && curr.column === column
-        ? { column, direction: curr.direction === "ascending" ? "descending" : "ascending" }
-        : { column, direction: "ascending" },
-    );
-  }
+  const visibleRows = ordered.slice(0, visibleCount);
 
   return (
     <ScrollView
+      testID="inventory-scroll"
       style={{ flex: 1, backgroundColor: colors.canvasSoft }}
       contentContainerStyle={styles.content}
+      scrollEventThrottle={16}
+      onScroll={onScroll}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -146,34 +204,33 @@ export function InventoryScreen() {
         />
       }
     >
-      <Text style={[styles.title, { color: colors.ink }]}>Inventory ({rows.length})</Text>
+      <View style={styles.spread}>
+        <Text style={[styles.title, { color: colors.ink }]}>Inventory</Text>
+        <Button
+          label="Filter"
+          kind="utility"
+          compact
+          icon={<SlidersHorizontal size={16} color={colors.ink} />}
+          onPress={openFilters}
+        />
+      </View>
 
       {error ? <Banner text={error} /> : null}
 
-      <SearchSortBar
-        search={search}
-        onSearchChange={setSearch}
-        placeholder="Search equipment…"
-        sortColumn={sort?.column}
-        sortDirection={sort?.direction}
-        onSortChange={toggleSort}
-        sortOptions={[
-          { column: "item", label: "Item" },
-          { column: "type", label: "Category" },
-          { column: "quantity", label: "Qty" },
-        ]}
-      />
+      <SearchField
+        value={filters.search}
+        onChange={(search) => setFilters((current) => ({ ...current, search }))}
+      >
+        <SearchField.Group>
+          <SearchField.SearchIcon />
+          <SearchField.Input placeholder="Search equipment…" accessibilityLabel="Search equipment…" />
+          <SearchField.ClearButton />
+        </SearchField.Group>
+      </SearchField>
 
-      <OptionChips
-        multi
-        options={inventoryTypes.map((t) => ({ value: t, label: t }))}
-        selectedValues={types}
-        onToggleMulti={(t) =>
-          setTypes((curr) => (curr.includes(t) ? curr.filter((x) => x !== t) : [...curr, t]))
-        }
-      />
-
-      {rows.length === 0 ? (
+      {pageLoading && visibleCount === 0 ? (
+        <Text style={{ color: colors.inkMuted, fontSize: 14 }}>Loading inventory</Text>
+      ) : ordered.length === 0 ? (
         <EmptyState title="No equipment found" subtitle="Add balls, jerseys, cones, or medical kits." />
       ) : (
         <DataTable
@@ -185,7 +242,7 @@ export function InventoryScreen() {
             { key: "notes", label: "Notes", width: 180 },
             { key: "actions", label: "Actions", width: 96 },
           ]}
-          rows={rows.map((row) => ({
+          rows={visibleRows.map((row) => ({
             key: row.id,
             cells: [
               row.item,
@@ -214,17 +271,118 @@ export function InventoryScreen() {
       )}
 
       <ModalSheet
+        visible={filterOpen}
+        title="Filter"
+        onClose={() => setFilterOpen(false)}
+        footer={
+          <>
+            <Button label="Cancel" kind="utility" onPress={() => setFilterOpen(false)} style={styles.flex} />
+            <Button
+              label="Apply Filter"
+              onPress={() => {
+                setFilters((current) => ({ ...draft, search: current.search }));
+                setSort(draftSort);
+                setFilterOpen(false);
+              }}
+              style={styles.flex}
+            />
+          </>
+        }
+      >
+        <Field
+          label="Name"
+          value={draft.name}
+          onChangeText={(name) => setDraft((current) => ({ ...current, name }))}
+        />
+        <View style={styles.tagBlock}>
+          <Label>Type</Label>
+          <TagGroup
+            selectionMode="multiple"
+            selectedKeys={new Set(draft.types)}
+            onSelectionChange={(keys) => setDraft((current) => ({ ...current, types: selectedIds(keys) }))}
+          >
+            <TagGroup.List>
+              {inventoryTypes.map((itemType) => (
+                <TagGroup.Item key={itemType} id={itemType}>
+                  {itemType}
+                </TagGroup.Item>
+              ))}
+            </TagGroup.List>
+          </TagGroup>
+        </View>
+        <View style={styles.tagBlock}>
+          <Label>Quantity</Label>
+          <Slider
+            value={Math.min(draft.minQuantity ?? 0, quantityCeiling)}
+            minValue={0}
+            maxValue={quantityCeiling}
+            step={1}
+            onChange={(value) => {
+              const next = sliderNumber(value);
+              setDraft((current) => ({ ...current, minQuantity: next > 0 ? next : null }));
+            }}
+          >
+            <Slider.Output />
+            <Slider.Track>
+              <Slider.Fill />
+              <Slider.Thumb />
+            </Slider.Track>
+          </Slider>
+        </View>
+        <Field
+          label="Notes"
+          value={draft.notes}
+          onChangeText={(notesText) => setDraft((current) => ({ ...current, notes: notesText }))}
+        />
+        <View style={styles.tagBlock}>
+          <Label>Sort</Label>
+          <TagGroup
+            selectionMode="single"
+            selectedKeys={new Set(draftSort ? [draftSort.column] : [])}
+            onSelectionChange={(keys) => {
+              const column = selectedIds(keys)[0];
+              setDraftSort(column ? { column, direction: draftSort?.direction ?? "ascending" } : null);
+            }}
+          >
+            <TagGroup.List>
+              {SORT_COLUMNS.map((column) => (
+                <TagGroup.Item key={column.id} id={column.id}>
+                  {column.label}
+                </TagGroup.Item>
+              ))}
+            </TagGroup.List>
+          </TagGroup>
+        </View>
+        <View style={styles.tagBlock}>
+          <Label>Direction</Label>
+          <TagGroup
+            selectionMode="single"
+            selectedKeys={new Set(draftSort ? [draftSort.direction] : [])}
+            onSelectionChange={(keys) => {
+              const direction = selectedId(keys, draftSort?.direction ?? "ascending") as ColumnSort["direction"];
+              setDraftSort((current) => (current ? { ...current, direction } : current));
+            }}
+          >
+            <TagGroup.List>
+              <TagGroup.Item id="ascending">Ascending</TagGroup.Item>
+              <TagGroup.Item id="descending">Descending</TagGroup.Item>
+            </TagGroup.List>
+          </TagGroup>
+        </View>
+      </ModalSheet>
+
+      <ModalSheet
         visible={modalOpen}
         title={editing ? "Edit Equipment" : "Add Equipment"}
         onClose={() => setModalOpen(false)}
         footer={
           <>
-            <Button label="Cancel" kind="utility" onPress={() => setModalOpen(false)} style={{ flex: 1 }} />
+            <Button label="Cancel" kind="utility" onPress={() => setModalOpen(false)} style={styles.flex} />
             <Button
               label={pending ? "Saving…" : "Save"}
               disabled={pending}
               onPress={() => void onSave()}
-              style={{ flex: 1 }}
+              style={styles.flex}
             />
           </>
         }
@@ -260,4 +418,6 @@ const styles = StyleSheet.create({
   spread: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
   row: { flexDirection: "row", gap: 8, alignItems: "center" },
   title: { fontSize: 32, fontWeight: "700", letterSpacing: -0.96 },
+  flex: { flex: 1 },
+  tagBlock: { gap: 8 },
 });
