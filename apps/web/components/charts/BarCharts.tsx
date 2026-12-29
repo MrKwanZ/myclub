@@ -3,6 +3,7 @@
 import {
   Bar,
   BarChart,
+  CartesianGrid,
   Cell,
   Line,
   LineChart,
@@ -18,50 +19,100 @@ import { yearResultPieData, yearResultSlices, type YearResultSlice } from "./yea
 
 type MonthlyBalanceDatum = { label: string; balance: number };
 
-export function MonthlyBalanceBarChart({ data }: { data: MonthlyBalanceDatum[] }) {
+const compactAmount = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumSignificantDigits: 3,
+});
+const financeMargin = { top: 12, right: 14, left: 0, bottom: 0 };
+const balanceSeries = [{ key: "balance", name: "Balance", stroke: "#1aae39" }];
+const flowSeries = incomeExpenseTrendLines();
+
+function FinanceAxes() {
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-        <XAxis dataKey="label" tick={{ fontSize: 12 }} tickLine={false} axisLine={false} />
-        <YAxis tick={{ fontSize: 12 }} tickLine={false} axisLine={false} width={48} />
-        <Tooltip />
-        <Bar dataKey="balance" fill="#1aae39" radius={[6, 6, 0, 0]} isAnimationActive={false} />
-      </BarChart>
-    </ResponsiveContainer>
+    <>
+      <CartesianGrid stroke="var(--hairline)" strokeDasharray="3 3" />
+      <XAxis
+        dataKey="label"
+        tick={{ fontSize: 11 }}
+        tickFormatter={incomeExpenseTrendTick}
+        tickLine={false}
+        axisLine={false}
+        interval={0}
+      />
+      <YAxis
+        width={60}
+        tick={{ fontSize: 11 }}
+        tickFormatter={(value: number) =>
+          Math.abs(value) >= 1e15 ? value.toExponential(1) : compactAmount.format(value)
+        }
+        tickLine={false}
+        axisLine={false}
+      />
+      <Tooltip />
+    </>
+  );
+}
+
+function FinanceLegend({ label, series }: { label: string; series: typeof balanceSeries }) {
+  return (
+    <ul className="dash-finance-legend" aria-label={label}>
+      {series.map(({ key, stroke, name }) => (
+        <li key={key}>
+          <span style={{ background: stroke }} />
+          {name}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function MonthlyBalanceLineChart({ data }: { data: MonthlyBalanceDatum[] }) {
+  return (
+    <>
+      <div className="dash-finance-plot">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={data} margin={financeMargin}>
+            <FinanceAxes />
+            <Line
+              dataKey="balance"
+              name="Balance"
+              stroke={balanceSeries[0].stroke}
+              strokeWidth={2}
+              dot={{ r: 4, fill: balanceSeries[0].stroke }}
+              isAnimationActive={false}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      <FinanceLegend label="Monthly balance legend" series={balanceSeries} />
+    </>
   );
 }
 
 type FlowDatum = { label: string; income: number; expense: number };
 
-export function IncomeExpenseLineChart({ data }: { data: FlowDatum[] }) {
+export function DashboardIncomeExpenseBarChart({ data }: { data: FlowDatum[] }) {
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <LineChart data={data} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
-        <XAxis
-          dataKey="label"
-          tick={{ fontSize: 12 }}
-          tickFormatter={incomeExpenseTrendTick}
-          tickLine={false}
-          axisLine={false}
-          interval={0}
-        />
-        <YAxis tick={{ fontSize: 12 }} tickLine={false} axisLine={false} width={48} />
-        <Tooltip />
-        {incomeExpenseTrendLines().map((line) => (
-          <Line
-            key={line.key}
-            type="monotone"
-            dataKey={line.key}
-            name={line.name}
-            stroke={line.stroke}
-            strokeWidth={2}
-            dot={{ r: 3, stroke: line.stroke, fill: line.stroke }}
-            activeDot={{ r: 4 }}
-            isAnimationActive={false}
-          />
-        ))}
-      </LineChart>
-    </ResponsiveContainer>
+    <>
+      <div className="dash-finance-plot">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={financeMargin}>
+            <FinanceAxes />
+            {flowSeries.map(({ key, name, stroke }) => (
+              <Bar
+                key={key}
+                dataKey={key}
+                name={name}
+                fill={stroke}
+                radius={[4, 4, 0, 0]}
+                isAnimationActive={false}
+              />
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <FinanceLegend label="Income and expense legend" series={flowSeries} />
+    </>
   );
 }
 

@@ -15,6 +15,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Res,
   UseGuards,
 } from "@nestjs/common";
@@ -27,6 +28,7 @@ import { ClubManagerGuard } from "../../common/guards/club-manager.guard";
 import { ClubMemberGuard } from "../../common/guards/club-member.guard";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import type { ClubMembership } from "../../common/types/request";
+import { dashboardPlayersQuery, type DashboardPlayersQuery } from "./dashboard-players";
 import {
   type PlayerAccountBody,
   type PlayerPatchBody,
@@ -37,6 +39,15 @@ import {
 @UseGuards(AuthGuard, ClubMemberGuard)
 export class PlayersController {
   constructor(@Inject(PlayersService) private readonly playersService: PlayersService) {}
+
+  @Get("dashboard/players")
+  @UseGuards(ClubManagerGuard)
+  dashboardPlayers(
+    @Param("clubId") clubId: string,
+    @Query(new ZodValidationPipe(dashboardPlayersQuery)) query: DashboardPlayersQuery,
+  ) {
+    return this.playersService.dashboardPlayers(clubId, query);
+  }
 
   @Get("players")
   @UseGuards(ClubManagerGuard)

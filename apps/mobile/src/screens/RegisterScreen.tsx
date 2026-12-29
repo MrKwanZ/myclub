@@ -12,68 +12,114 @@ import {
   type TransactionWrite,
 } from "@myclub/shared";
 import { Image as ImageIcon, Upload } from "lucide-react-native";
-import { useState } from "react";
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useMemo, useState } from "react";
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ApiError, api, type MobileFileUpload } from "../api";
+import { AuthBackdrop } from "../components/AuthBackdrop";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
-import { Banner, Button, Card, Field, Pill } from "../ui";
+import { FieldError } from "heroui-native";
+import { Button, Field } from "../ui";
 import { pickCsvText, pickImageFile } from "../utils/files";
 
-type Step = "personal" | "club" | "imports" | "confirm";
+type Step = "personal" | "club" | "roster" | "finance" | "events" | "confirm";
+
+type FieldErrors = Partial<
+  Record<"name" | "email" | "password" | "clubName" | "description" | "goals" | "rosterCsv" | "financeCsv" | "eventsCsv", string>
+>;
+
+const csvCopy: Record<CsvImportKind, { label: string; missing: string }> = {
+  roster: { label: "I have a club roster", missing: "Upload a roster CSV." },
+  finance: { label: "I have a club financial table", missing: "Upload a financial table CSV." },
+  events: { label: "I have a club event schedule", missing: "Upload an event schedule CSV." },
+};
+
+function issueMap(error: { issues: { path: (string | number)[]; message: string }[] }) {
+  const next: FieldErrors = {};
+  for (const issue of error.issues) {
+    const key = String(issue.path[0] ?? "");
+    if (key && !(key in next)) next[key as keyof FieldErrors] = issue.message;
+  }
+  return next;
+}
 
 export function RegisterScreen({
   existingUser = false,
   onBack,
+  onGoSignIn,
   onCompleted,
 }: {
   existingUser?: boolean;
   onBack?: () => void;
+  onGoSignIn?: () => void;
   onCompleted?: () => void;
 }) {
   const session = useSession();
   const { colors } = useTheme();
   const [step, setStep] = useState<Step>(existingUser ? "club" : "personal");
 
-  // Step 1: Personal
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-
-  // Step 2: Club
   const [clubName, setClubName] = useState("");
   const [description, setDescription] = useState("");
   const [goals, setGoals] = useState("");
   const [logo, setLogo] = useState<MobileFileUpload | null>(null);
   const [jerseys, setJerseys] = useState<MobileFileUpload[]>([]);
-
-  // Step 3: Optional CSV imports
+  const [hasRoster, setHasRoster] = useState(false);
+  const [hasFinance, setHasFinance] = useState(false);
+  const [hasEvents, setHasEvents] = useState(false);
   const [rosterCsv, setRosterCsv] = useState<{ name: string; parsed: ParsedClubCsv } | null>(null);
   const [financeCsv, setFinanceCsv] = useState<{ name: string; parsed: ParsedClubCsv } | null>(null);
   const [eventsCsv, setEventsCsv] = useState<{ name: string; parsed: ParsedClubCsv } | null>(null);
-
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
+  const steps = useMemo(() => {
+    const ids: Step[] = existingUser ? ["club"] : ["personal", "club"];
+    if (hasRoster) ids.push("roster");
+    if (hasFinance) ids.push("finance");
+    if (hasEvents) ids.push("events");
+    ids.push("confirm");
+    return ids;
+  }, [existingUser, hasRoster, hasFinance, hasEvents]);
+
+  function goNext() {
+    const index = steps.indexOf(step);
+    const next = steps[index + 1];
+    if (next) setStep(next);
+  }
+
+  function goBackStep() {
+    const index = steps.indexOf(step);
+    const previous = steps[index - 1];
+    if (previous) setStep(previous);
+  }
+
   function validatePersonal() {
-    setError(null);
     const parsed = registerSchema.safeParse({ name, email, password });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Check your personal details.");
+      setFieldErrors(issueMap(parsed.error));
       return false;
     }
+    setFieldErrors({});
     return true;
   }
 
   function validateClub() {
-    setError(null);
     const parsed = clubWriteSchema.safeParse({ name: clubName, description, goals });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Check the club details.");
-      return false;
+    const next: FieldErrors = parsed.success ? {} : issueMap(parsed.error);
+    if (next.name) {
+      next.clubName = next.name;
+      delete next.name;
     }
-    return true;
+    if (hasRoster && !rosterCsv) next.rosterCsv = csvCopy.roster.missing;
+    if (hasFinance && !financeCsv) next.financeCsv = csvCopy.finance.missing;
+    if (hasEvents && !eventsCsv) next.eventsCsv = csvCopy.events.missing;
+    setFieldErrors(next);
+    return Object.keys(next).length === 0;
   }
 
   async function onPickLogo() {
@@ -107,27 +153,30 @@ export function RegisterScreen({
       if (!picked) return;
       const parsed = parseClubCsv(kind, picked.text);
       if (parsed.fileError) {
-        setError(parsed.fileError);
+        setFieldErrors((current) => ({ ...current, [`${kind}Csv`]: parsed.fileError ?? "Upload a CSV file." }));
         return;
       }
       if (kind === "roster") setRosterCsv({ name: picked.name, parsed });
       if (kind === "finance") setFinanceCsv({ name: picked.name, parsed });
       if (kind === "events") setEventsCsv({ name: picked.name, parsed });
+      setFieldErrors((current) => ({ ...current, [`${kind}Csv`]: undefined }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not read CSV file.");
     }
   }
 
-  const importsBlocked =
-    (rosterCsv != null && csvImportBlocked(rosterCsv.parsed)) ||
-    (financeCsv != null && csvImportBlocked(financeCsv.parsed)) ||
-    (eventsCsv != null && csvImportBlocked(eventsCsv.parsed));
+  const currentCsv =
+    step === "roster" ? rosterCsv : step === "finance" ? financeCsv : step === "events" ? eventsCsv : null;
 
   async function onSubmit() {
     setError(null);
     if (!existingUser && !validatePersonal()) return;
     if (!validateClub()) return;
-    if (importsBlocked) {
+    if (
+      (rosterCsv != null && csvImportBlocked(rosterCsv.parsed)) ||
+      (financeCsv != null && csvImportBlocked(financeCsv.parsed)) ||
+      (eventsCsv != null && csvImportBlocked(eventsCsv.parsed))
+    ) {
       setError("Fix invalid CSV rows or remove the CSV before continuing.");
       return;
     }
@@ -147,12 +196,8 @@ export function RegisterScreen({
       const created = await api.createClub(activeToken, clubInput);
       const clubId = created.club.id;
 
-      if (logo) {
-        await api.uploadLogo(activeToken, clubId, logo);
-      }
-      for (const jersey of jerseys) {
-        await api.uploadJersey(activeToken, clubId, jersey);
-      }
+      if (logo) await api.uploadLogo(activeToken, clubId, logo);
+      for (const jersey of jerseys) await api.uploadJersey(activeToken, clubId, jersey);
 
       const importBody: ClubImport = {};
       if (rosterCsv) importBody.players = rosterImportRows(rosterCsv.parsed);
@@ -177,193 +222,232 @@ export function RegisterScreen({
   }
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: colors.canvasSoft }]} edges={["top", "bottom"]}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.flex}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.spread}>
-            <Text style={[styles.title, { color: colors.ink }]}>
-              {existingUser ? "Create Club" : "Create Account & Club"}
-            </Text>
-            {onBack ? <Button label="Back" kind="ghost" compact onPress={onBack} /> : null}
-          </View>
+    <AuthBackdrop>
+      <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.flex}>
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            <View style={[styles.card, { backgroundColor: colors.canvas }]}>
+              <Text style={[styles.title, { color: colors.ink }]}>
+                {existingUser ? "Create Club" : "Create Account & Club"}
+              </Text>
+              {existingUser && onBack ? <Button label="Back" kind="ghost" compact onPress={onBack} /> : null}
 
-          <View style={styles.steps}>
-            {(!existingUser ? (["personal", "club", "imports", "confirm"] as Step[]) : (["club", "imports", "confirm"] as Step[])).map(
-              (s, idx) => (
-                <Pill key={s} text={`${idx + 1}. ${s.toUpperCase()}`} tone={step === s ? "primary" : undefined} />
-              ),
-            )}
-          </View>
+              {error ? <Text style={{ color: colors.danger }}>{error}</Text> : null}
 
-          {error ? <Banner text={error} /> : null}
-
-          {step === "personal" && !existingUser ? (
-            <Card>
-              <Text style={[styles.heading, { color: colors.ink }]}>Your Account</Text>
-              <Field label="Full Name" value={name} onChangeText={setName} placeholder="Alex Morgan" />
-              <Field
-                label="Email"
-                value={email}
-                onChangeText={setEmail}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                placeholder="alex@club.org"
-              />
-              <Field
-                label="Password"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                hint="At least 8 characters"
-              />
-              <Button
-                label="Next: Club Details"
-                onPress={() => {
-                  if (validatePersonal()) setStep("club");
-                }}
-              />
-            </Card>
-          ) : null}
-
-          {step === "club" ? (
-            <Card>
-              <Text style={[styles.heading, { color: colors.ink }]}>Club Profile</Text>
-              <Field label="Club Name" value={clubName} onChangeText={setClubName} placeholder="Eastside FC" />
-              <Field
-                label="Description (optional)"
-                value={description}
-                onChangeText={setDescription}
-                multiline
-                placeholder="Sunday league football club"
-              />
-              <Field
-                label="Club Goals (optional)"
-                value={goals}
-                onChangeText={setGoals}
-                multiline
-                placeholder="Win the division cup"
-              />
-
-              <View style={styles.row}>
-                <Button
-                  label={logo ? "Change Logo" : "Upload Logo"}
-                  kind="utility"
-                  compact
-                  icon={<ImageIcon size={15} color={colors.ink} />}
-                  onPress={() => void onPickLogo()}
-                />
-                <Button
-                  label={`Add Jersey (${jerseys.length})`}
-                  kind="utility"
-                  compact
-                  icon={<ImageIcon size={15} color={colors.ink} />}
-                  onPress={() => void onAddJersey()}
-                />
-              </View>
-
-              {logo ? (
-                <Image source={{ uri: logo.uri }} style={styles.previewImg} resizeMode="contain" />
+              {step === "personal" && !existingUser ? (
+                <>
+                  <Field label="Your name" value={name} onChangeText={setName} placeholder="Alex Morgan" error={fieldErrors.name} />
+                  <Field
+                    label="Email"
+                    value={email}
+                    onChangeText={setEmail}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    placeholder="alex@club.org"
+                    error={fieldErrors.email}
+                  />
+                  <Field
+                    label="Password"
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry
+                    hint="At least 8 characters"
+                    error={fieldErrors.password}
+                  />
+                  <Button
+                    label="Next"
+                    onPress={() => {
+                      if (validatePersonal()) goNext();
+                    }}
+                  />
+                </>
               ) : null}
 
-              <View style={styles.row}>
-                {!existingUser ? (
-                  <Button label="Back" kind="utility" onPress={() => setStep("personal")} style={styles.flex} />
-                ) : null}
-                <Button
-                  label="Next: Optional CSV"
-                  onPress={() => {
-                    if (validateClub()) setStep("imports");
-                  }}
-                  style={styles.flex}
-                />
-              </View>
-            </Card>
-          ) : null}
-
-          {step === "imports" ? (
-            <Card>
-              <Text style={[styles.heading, { color: colors.ink }]}>Optional CSV Bulk Import</Text>
-              <Text style={{ color: colors.inkMuted, fontSize: 13 }}>
-                Import existing roster, finance transactions, or calendar events now, or skip and add them later.
-              </Text>
-
-              {(
-                [
-                  { kind: "roster" as const, label: "Roster CSV", current: rosterCsv, clear: () => setRosterCsv(null) },
-                  { kind: "finance" as const, label: "Finance CSV", current: financeCsv, clear: () => setFinanceCsv(null) },
-                  { kind: "events" as const, label: "Events CSV", current: eventsCsv, clear: () => setEventsCsv(null) },
-                ] as const
-              ).map((entry) => (
-                <View key={entry.kind} style={[styles.csvItem, { borderColor: colors.hairline }]}>
-                  <View style={styles.flex}>
-                    <Text style={{ color: colors.ink, fontWeight: "600" }}>{entry.label}</Text>
-                    <Text style={{ color: colors.inkMuted, fontSize: 12 }}>
-                      {entry.current
-                        ? `${entry.current.name} · ${entry.current.parsed.rows.length} row(s)${
-                            csvImportBlocked(entry.current.parsed) ? " (has errors)" : " (valid)"
-                          }`
-                        : "Not uploaded"}
-                    </Text>
-                  </View>
-                  <Button
-                    label={entry.current ? "Replace" : "Upload"}
-                    kind="utility"
-                    compact
-                    icon={<Upload size={14} color={colors.ink} />}
-                    onPress={() => void onPickCsv(entry.kind)}
+              {step === "club" ? (
+                <>
+                  <Field label="Club name" value={clubName} onChangeText={setClubName} placeholder="Eastside FC" error={fieldErrors.clubName} />
+                  <Field
+                    label="Description"
+                    value={description}
+                    onChangeText={setDescription}
+                    multiline
+                    placeholder="Sunday league football club"
+                    error={fieldErrors.description}
                   />
-                  {entry.current ? (
-                    <Button label="Clear" kind="ghost" compact onPress={entry.clear} />
+                  <Field
+                    label="Goals"
+                    value={goals}
+                    onChangeText={setGoals}
+                    multiline
+                    placeholder="Win the division cup"
+                    error={fieldErrors.goals}
+                  />
+                  <CsvToggle
+                    checked={hasRoster}
+                    label={csvCopy.roster.label}
+                    fileName={rosterCsv?.name}
+                    error={fieldErrors.rosterCsv}
+                    colors={colors}
+                    onToggle={() => {
+                      setHasRoster((current) => !current);
+                      if (hasRoster) setRosterCsv(null);
+                    }}
+                    onPick={() => void onPickCsv("roster")}
+                  />
+                  <CsvToggle
+                    checked={hasFinance}
+                    label={csvCopy.finance.label}
+                    fileName={financeCsv?.name}
+                    error={fieldErrors.financeCsv}
+                    colors={colors}
+                    onToggle={() => {
+                      setHasFinance((current) => !current);
+                      if (hasFinance) setFinanceCsv(null);
+                    }}
+                    onPick={() => void onPickCsv("finance")}
+                  />
+                  <CsvToggle
+                    checked={hasEvents}
+                    label={csvCopy.events.label}
+                    fileName={eventsCsv?.name}
+                    error={fieldErrors.eventsCsv}
+                    colors={colors}
+                    onToggle={() => {
+                      setHasEvents((current) => !current);
+                      if (hasEvents) setEventsCsv(null);
+                    }}
+                    onPick={() => void onPickCsv("events")}
+                  />
+                  <View style={styles.row}>
+                    <Button
+                      label={logo ? "Change Logo" : "Upload Logo"}
+                      kind="utility"
+                      compact
+                      icon={<ImageIcon size={15} color={colors.ink} />}
+                      onPress={() => void onPickLogo()}
+                    />
+                    <Button
+                      label={`Add Jersey (${jerseys.length})`}
+                      kind="utility"
+                      compact
+                      icon={<ImageIcon size={15} color={colors.ink} />}
+                      onPress={() => void onAddJersey()}
+                    />
+                  </View>
+                  {logo ? <Image source={{ uri: logo.uri }} style={styles.previewImg} resizeMode="contain" /> : null}
+                  <View style={styles.row}>
+                    {!existingUser ? (
+                      <Button label="Back" kind="utility" onPress={goBackStep} style={styles.flex} />
+                    ) : null}
+                    <Button
+                      label="Next"
+                      onPress={() => {
+                        if (validateClub()) goNext();
+                      }}
+                      style={styles.flex}
+                    />
+                  </View>
+                </>
+              ) : null}
+
+              {step === "roster" || step === "finance" || step === "events" ? (
+                <>
+                  <Text style={[styles.heading, { color: colors.ink }]}>
+                    {step === "roster" ? "Roster CSV" : step === "finance" ? "Financial table CSV" : "Event schedule CSV"}
+                  </Text>
+                  <Text style={{ color: colors.inkMuted }}>
+                    {currentCsv
+                      ? `${currentCsv.name} · ${currentCsv.parsed.rows.length} row(s)${
+                          csvImportBlocked(currentCsv.parsed) ? " (has errors)" : " (valid)"
+                        }`
+                      : "Not uploaded"}
+                  </Text>
+                  {currentCsv && csvImportBlocked(currentCsv.parsed) ? (
+                    <FieldError>Fix the highlighted rows before continuing.</FieldError>
                   ) : null}
-                </View>
-              ))}
+                  <View style={styles.row}>
+                    <Button label="Back" kind="utility" onPress={goBackStep} style={styles.flex} />
+                    <Button
+                      label="Next"
+                      disabled={!currentCsv || csvImportBlocked(currentCsv.parsed)}
+                      onPress={goNext}
+                      style={styles.flex}
+                    />
+                  </View>
+                </>
+              ) : null}
 
-              <View style={styles.row}>
-                <Button label="Back" kind="utility" onPress={() => setStep("club")} style={styles.flex} />
-                <Button
-                  label="Review & Confirm"
-                  disabled={importsBlocked}
-                  onPress={() => setStep("confirm")}
-                  style={styles.flex}
-                />
-              </View>
-            </Card>
-          ) : null}
+              {step === "confirm" ? (
+                <>
+                  {!existingUser ? (
+                    <Text style={{ color: colors.inkSecondary }}>
+                      Account: {name} ({email})
+                    </Text>
+                  ) : null}
+                  <Text style={{ color: colors.inkSecondary }}>Club: {clubName}</Text>
+                  <Text style={{ color: colors.inkMuted }}>
+                    Media: {logo ? "1 logo" : "No logo"}, {jerseys.length} jersey(s)
+                  </Text>
+                  <View style={styles.row}>
+                    <Button label="Back" kind="utility" onPress={goBackStep} style={styles.flex} />
+                    <Button
+                      label={pending ? "Creating…" : "Create club"}
+                      onPress={() => void onSubmit()}
+                      disabled={pending}
+                      style={styles.flex}
+                    />
+                  </View>
+                </>
+              ) : null}
 
-          {step === "confirm" ? (
-            <Card>
-              <Text style={[styles.heading, { color: colors.ink }]}>Confirm Setup</Text>
               {!existingUser ? (
-                <Text style={{ color: colors.inkSecondary }}>
-                  Account: {name} ({email})
+                <Text style={{ color: colors.inkMuted }}>
+                  Already belongs to a club?{" "}
+                  <Text
+                    accessibilityRole="link"
+                    onPress={onGoSignIn}
+                    style={{ color: colors.primary, fontWeight: "700" }}
+                  >
+                    Sign in
+                  </Text>
                 </Text>
               ) : null}
-              <Text style={{ color: colors.inkSecondary }}>Club: {clubName}</Text>
-              {description ? <Text style={{ color: colors.inkMuted }}>Description: {description}</Text> : null}
-              {goals ? <Text style={{ color: colors.inkMuted }}>Goals: {goals}</Text> : null}
-              <Text style={{ color: colors.inkMuted }}>
-                Media: {logo ? "1 logo" : "No logo"}, {jerseys.length} jersey(s)
-              </Text>
-              <Text style={{ color: colors.inkMuted }}>
-                CSV Imports: {rosterCsv ? `${rosterCsv.parsed.rows.length} players` : "0 players"},{" "}
-                {financeCsv ? `${financeCsv.parsed.rows.length} transactions` : "0 transactions"},{" "}
-                {eventsCsv ? `${eventsCsv.parsed.rows.length} events` : "0 events"}
-              </Text>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </AuthBackdrop>
+  );
+}
 
-              <View style={styles.row}>
-                <Button label="Back" kind="utility" onPress={() => setStep("imports")} style={styles.flex} />
-                <Button
-                  label={pending ? "Creating…" : "Create Club"}
-                  onPress={() => void onSubmit()}
-                  disabled={pending}
-                  style={styles.flex}
-                />
-              </View>
-            </Card>
-          ) : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+function CsvToggle({
+  checked,
+  label,
+  fileName,
+  error,
+  colors,
+  onToggle,
+  onPick,
+}: {
+  checked: boolean;
+  label: string;
+  fileName?: string;
+  error?: string;
+  colors: { ink: string; inkMuted: string; hairline: string; primary: string };
+  onToggle: () => void;
+  onPick: () => void;
+}) {
+  return (
+    <View style={[styles.csvItem, { borderColor: colors.hairline }]}>
+      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={onToggle} style={styles.flex}>
+        <Text style={{ color: colors.ink, fontWeight: "600" }}>{checked ? "☑ " : "☐ "}{label}</Text>
+        <Text style={{ color: colors.inkMuted, fontSize: 12 }}>{fileName ?? "Not uploaded"}</Text>
+      </Pressable>
+      {checked ? (
+        <Button label={fileName ? "Replace" : "Upload"} kind="utility" compact icon={<Upload size={14} color={colors.ink} />} onPress={onPick} />
+      ) : null}
+      {error ? <FieldError>{error}</FieldError> : null}
+    </View>
   );
 }
 
@@ -371,15 +455,12 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
   content: { padding: 16, gap: 14, paddingBottom: 40 },
-  spread: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
+  card: { borderRadius: 16, padding: 20, gap: 14 },
   title: { fontSize: 32, fontWeight: "700", letterSpacing: -0.96 },
   heading: { fontSize: 18, fontWeight: "700" },
-  steps: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   row: { flexDirection: "row", gap: 10, flexWrap: "wrap", alignItems: "center" },
   previewImg: { width: 84, height: 84, borderRadius: 12 },
   csvItem: {
-    flexDirection: "row",
-    alignItems: "center",
     gap: 8,
     padding: 10,
     borderWidth: 1,

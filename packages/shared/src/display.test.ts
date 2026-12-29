@@ -9,6 +9,7 @@ import {
   isWithinHoursOfStart,
   last12MonthsIncomeExpense,
   monthlyBalances,
+  recentSixMonths,
   recentTransactions,
   scoreResultClass,
   shouldRemindEventReply,
@@ -149,6 +150,12 @@ describe("last 12 months income and expense", () => {
     assert.equal(result.months[0].month, "2025-04");
     assert.equal(result.months[11].month, "2026-03");
     assert.equal(result.balance, 0);
+  });
+
+  it("keeps only the most recent six months", () => {
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"];
+    assert.deepEqual(recentSixMonths(months), ["Mar", "Apr", "May", "Jun", "Jul", "Aug"]);
+    assert.deepEqual(recentSixMonths(["Jan", "Feb"]), ["Jan", "Feb"]);
   });
 });
 

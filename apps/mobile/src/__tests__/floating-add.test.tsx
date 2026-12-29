@@ -83,9 +83,41 @@ describe("floating add button", () => {
     expect(screen.getByLabelText("New Lineup")).toBeTruthy();
   });
 
-  it("hides the add button for a player", async () => {
+  it("shows the player add button with injury and leave actions", async () => {
     session("player");
     await render(<Shell />);
+    expect(screen.getByLabelText("Add")).toBeTruthy();
+    await openAddMenu();
+    expect(screen.getByLabelText("Injury Report")).toBeTruthy();
+    expect(screen.getByLabelText("Leave Request")).toBeTruthy();
+    expect(screen.queryByLabelText("New Player")).toBeNull();
+  });
+
+  it("opens the leave form with Reason of Leave from the player add button", async () => {
+    session("player");
+    jest.spyOn(api, "reportStatus").mockResolvedValue({ player: {} as never });
+    await render(<Shell />);
+    await openAddMenu();
+    await fireEvent.press(screen.getByLabelText("Leave Request"));
+    expect(await screen.findByText("Update Player Status")).toBeTruthy();
+    expect(screen.getByLabelText("Reason of Leave")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Reason of Leave"), "Family trip");
+    await fireEvent.press(screen.getByText("Submit"));
+    await waitFor(() =>
+      expect(api.reportStatus).toHaveBeenCalledWith(
+        "tok",
+        "c1",
+        expect.objectContaining({ kind: "leave", leaveReason: "Family trip" }),
+      ),
+    );
+  });
+
+  it("hides the player add button on Settings", async () => {
+    session("player");
+    await render(<Shell />);
+    fireEvent.press(screen.getByLabelText("Eastside FC club"));
+    await fireEvent.press(await screen.findByRole("button", { name: "Settings" }));
+    expect(await screen.findByRole("header", { name: "Settings" })).toBeTruthy();
     expect(screen.queryByLabelText("Add")).toBeNull();
   });
 

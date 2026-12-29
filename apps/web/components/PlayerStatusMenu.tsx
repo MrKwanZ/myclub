@@ -49,6 +49,7 @@ export function PlayerStatusMenu() {
   const [remarks, setRemarks] = useState("");
   const [leaveStart, setLeaveStart] = useState("");
   const [leaveEnd, setLeaveEnd] = useState("");
+  const [leaveReason, setLeaveReason] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
 
@@ -109,6 +110,7 @@ export function PlayerStatusMenu() {
       kind: "leave",
       leaveStart: leaveStart || null,
       leaveEnd: leaveEnd || null,
+      leaveReason,
     });
     if (!parsed.success || parsed.data.kind !== "leave" || !parsed.data.leaveStart || !parsed.data.leaveEnd) {
       const next: Record<string, string> = {};
@@ -126,9 +128,11 @@ export function PlayerStatusMenu() {
         kind: "leave",
         leaveStart: parsed.data.leaveStart,
         leaveEnd: parsed.data.leaveEnd,
+        leaveReason: parsed.data.leaveReason,
       });
       setLeaveStart("");
       setLeaveEnd("");
+      setLeaveReason("");
       setMode(null);
       notifySaved();
     } catch (err) {
@@ -296,6 +300,10 @@ export function PlayerStatusMenu() {
                     </RangeCalendar>
                   </DateRangePicker.Popover>
                 </DateRangePicker>
+                <TextField name="leaveReason" value={leaveReason} onChange={setLeaveReason}>
+                  <Label>Reason of Leave</Label>
+                  <TextArea />
+                </TextField>
                 <div className="row">
                   <Button type="submit" variant="primary" isDisabled={pending}>
                     {pending ? "Submitting…" : "Submit"}

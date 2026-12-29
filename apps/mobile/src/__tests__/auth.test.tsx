@@ -47,9 +47,9 @@ describe("Auth screens", () => {
 
     await render(<LoginScreen />);
 
-    // Empty submit shows validation banner
     await fireEvent.press(screen.getAllByText("Sign in")[1]);
     await waitFor(() => expect(screen.getByText("Email is required.")).toBeTruthy());
+    expect(screen.getByText("Password is required.")).toBeTruthy();
 
     await fireEvent.changeText(screen.getByLabelText("Email"), "coach@club.org");
     await fireEvent.changeText(screen.getByLabelText("Password"), "secret123");
@@ -90,20 +90,23 @@ describe("Auth screens", () => {
     jest.spyOn(api, "me").mockResolvedValue({ user: createdUser });
 
     await render(<RegisterScreen />);
-    await fireEvent.changeText(screen.getByLabelText("Full Name"), "Jordan");
+    expect(screen.queryByText("Back")).toBeNull();
+    expect(screen.getByText(/Already belongs to a club\?/)).toBeTruthy();
+    expect(screen.getByText("Sign in")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Next"));
+    await waitFor(() => expect(screen.getByText("Name is required.")).toBeTruthy());
+
+    await fireEvent.changeText(screen.getByLabelText("Your name"), "Jordan");
     await fireEvent.changeText(screen.getByLabelText("Email"), "new@club.org");
     await fireEvent.changeText(screen.getByLabelText("Password"), "password123");
-    await fireEvent.press(screen.getByText("Next: Club Details"));
+    await fireEvent.press(screen.getByText("Next"));
 
-    await waitFor(() => expect(screen.getByText("Club Profile")).toBeTruthy());
+    await waitFor(() => expect(screen.getByLabelText("Club name")).toBeTruthy());
     await fireEvent.changeText(screen.getByPlaceholderText("Eastside FC"), "North FC");
-    await fireEvent.press(screen.getByText("Next: Optional CSV"));
+    await fireEvent.press(screen.getAllByText("Next").at(-1)!);
 
-    await waitFor(() => expect(screen.getByText("Optional CSV Bulk Import")).toBeTruthy());
-    await fireEvent.press(screen.getByText("Review & Confirm"));
-
-    await waitFor(() => expect(screen.getByText("Confirm Setup")).toBeTruthy());
-    await fireEvent.press(screen.getByText("Create Club"));
+    await waitFor(() => expect(screen.getByText("Club: North FC")).toBeTruthy());
+    await fireEvent.press(screen.getByText("Create club"));
 
     await waitFor(() => expect(createClubSpy).toHaveBeenCalledWith("tok_new", expect.objectContaining({ name: "North FC" })));
     await waitFor(() => expect(mockSignIn).toHaveBeenCalledWith("tok_new", createdUser, "c-new"));

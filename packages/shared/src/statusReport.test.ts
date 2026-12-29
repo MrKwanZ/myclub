@@ -37,5 +37,14 @@ describe("player status reports", () => {
     });
     assert.equal(injury.success, true);
     if (injury.success) assert.equal(injury.data.remarks, "Sore");
+
+    const leave = playerStatusReportSchema.safeParse({
+      kind: "leave",
+      leaveStart: "2026-11-10",
+      leaveEnd: "2026-11-20",
+      leaveReason: "Family trip",
+    });
+    assert.equal(leave.success, true);
+    if (leave.success) assert.equal(leave.data.leaveReason, "Family trip");
   });
 });

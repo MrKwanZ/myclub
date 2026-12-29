@@ -27,6 +27,7 @@ import { isoFromDb, utcDate } from "../../dates";
 import { hashPassword } from "../../password";
 import { PrismaService } from "../../prisma/prisma.service";
 import { dropFutureUnanswered, syncPlayerAttendance } from "../../rules";
+import { dashboardPlayers, type DashboardPlayersQuery } from "./dashboard-players";
 
 export type PlayerPatchBody = z.infer<typeof playerPatchSchema>;
 export type PlayerAccountBody = z.infer<typeof playerAccountSchema>;
@@ -60,6 +61,10 @@ async function assertShirtAvailable(
 @Injectable()
 export class PlayersService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+
+  dashboardPlayers(clubId: string, query: DashboardPlayersQuery) {
+    return dashboardPlayers(this.prisma, clubId, query);
+  }
 
   async listPlayers(clubId: string) {
     const [players, attendanceRows] = await Promise.all([
@@ -444,7 +449,7 @@ export class PlayersService {
     await dropFutureUnanswered(player.id, this.prisma);
     const message = leaveStatusMessage(existing.name, leaveStart, leaveEnd);
     await this.prisma.statusNotice.create({
-      data: { clubId, playerId: player.id, message, remarks: "" },
+      data: { clubId, playerId: player.id, message, remarks: body.leaveReason ?? "" },
     });
     return { player: await playerDto(this.prisma, player.id) };
   }

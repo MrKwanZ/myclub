@@ -43,7 +43,9 @@ export class ShellPage {
 
   async signOut() {
     await this.openMenu();
-    await this.page.getByRole("button", { name: /Sign Out/i }).click();
+    const signOut = this.page.getByRole("button", { name: /Sign Out/i });
+    await signOut.scrollIntoViewIfNeeded();
+    await signOut.click();
     await expect(this.page).toHaveURL(/\/login/);
   }
 }

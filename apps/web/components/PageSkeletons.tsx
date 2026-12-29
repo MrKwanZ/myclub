@@ -10,7 +10,7 @@ export function ShellSkeleton() {
           <Skeleton animationType="none" className="skeleton-avatar" />
         </div>
         <nav className="nav" aria-label="Loading navigation">
-          {Array.from({ length: 6 }).map((_, index) => (
+          {Array.from({ length: 7 }).map((_, index) => (
             <Skeleton key={index} animationType="none" className="skeleton-nav-item" />
           ))}
         </nav>

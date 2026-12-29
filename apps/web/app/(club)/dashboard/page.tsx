@@ -4,60 +4,36 @@ import { AnnouncementModal } from "@/components/AnnouncementModal";
 import { CreateAction } from "@/components/CreateAction";
 import { NotificationCentre } from "@/components/NotificationCentre";
 import { DashboardSkeleton } from "@/components/PageSkeletons";
-import { onTableSort, SortableColumn } from "@/components/TableControls";
+import { MatchCard } from "@/components/PlayerEvent";
+import { DashboardPlayersTable } from "@/components/DashboardPlayersTable";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import {
-  canonicalPosition,
   dashboardGreeting,
-  formatEventWhen,
   formatUsdInteger,
   injuryUpdateLabel,
   managesClub,
-  effectivePlayerStatus,
   last12MonthsIncomeExpense,
   monthlyBalances,
-  playerStatusLabel,
-  queryRosterRows,
+  recentSixMonths,
   scoreResultClass,
-  type ColumnSort,
   type Dashboard,
-  type Player,
-  type RosterFilters,
   type Transaction,
 } from "@myclub/shared";
 import { Megaphone } from "lucide-react";
-import { Card, Chip, Link, Table } from "@heroui/react";
+import { Card, Chip } from "@heroui/react";
 import {
-  IncomeExpenseLineChart,
-  MonthlyBalanceBarChart,
-  YearResultsPieChart,
+  DashboardIncomeExpenseBarChart,
+  MonthlyBalanceLineChart,
 } from "@/components/charts/BarCharts";
-import { incomeExpenseTrendLines } from "@/components/charts/incomeExpenseTrend";
 import { useEffect, useMemo, useState } from "react";
-
-function statusColor(status: string): "success" | "warning" | "danger" {
-  if (status === "injured") return "warning";
-  if (status === "left") return "danger";
-  return "success";
-}
-
-const dashboardRosterFilters: RosterFilters = {
-  search: "",
-  name: "",
-  positions: [],
-  shirtNumber: "",
-  statuses: [],
-};
 
 export default function DashboardPage() {
   const session = useSession();
   const [data, setData] = useState<Dashboard | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [players, setPlayers] = useState<Player[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [announceOpen, setAnnounceOpen] = useState(false);
-  const [playerSort, setPlayerSort] = useState<ColumnSort>({ column: "shirtNumber", direction: "ascending" });
 
   useEffect(() => {
     if (
@@ -73,13 +49,11 @@ export default function DashboardPage() {
     Promise.all([
       api.dashboard(token, clubId),
       api.transactions(token, clubId),
-      api.players(token, clubId),
     ])
-      .then(([dash, txResult, playerResult]) => {
+      .then(([dash, txResult]) => {
         if (cancelled) return;
         setData(dash);
         setTransactions(txResult.transactions);
-        setPlayers(playerResult.players);
       })
       .catch((err: unknown) => {
         if (!cancelled)
@@ -96,16 +70,8 @@ export default function DashboardPage() {
 
   const monthlyBalanceRows = useMemo(() => monthlyBalances(transactions), [transactions]);
   const incomeExpenseTrend = useMemo(
-    () => last12MonthsIncomeExpense(transactions).months,
+    () => recentSixMonths(last12MonthsIncomeExpense(transactions).months),
     [transactions],
-  );
-  const rosterPlayers = useMemo(
-    () => players.map((player) => ({ ...player, status: effectivePlayerStatus(player) })),
-    [players],
-  );
-  const orderedPlayers = useMemo(
-    () => queryRosterRows(rosterPlayers, dashboardRosterFilters, playerSort),
-    [rosterPlayers, playerSort],
   );
 
   return (
@@ -175,8 +141,8 @@ export default function DashboardPage() {
               {monthlyBalanceRows.length === 0 ? (
                 <p className="muted">No transactions yet.</p>
               ) : (
-                <div className="dash-bar-chart" data-testid="monthly-balance-chart">
-                  <MonthlyBalanceBarChart data={monthlyBalanceRows} />
+                <div className="dash-finance-chart" data-testid="monthly-balance-chart">
+                  <MonthlyBalanceLineChart data={monthlyBalanceRows} />
                 </div>
               )}
             </Card.Content>
@@ -190,18 +156,8 @@ export default function DashboardPage() {
               {monthlyBalanceRows.length === 0 ? (
                 <p className="muted">No transactions yet.</p>
               ) : (
-                <div className="income-expense-trend" data-testid="income-expense-trend-chart">
-                  <ul className="income-expense-trend-legend" aria-label="Income and expense legend">
-                    {incomeExpenseTrendLines().map((line) => (
-                      <li key={line.key}>
-                        <span className="income-expense-trend-swatch" style={{ background: line.stroke }} />
-                        {line.name}
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="dash-bar-chart">
-                    <IncomeExpenseLineChart data={incomeExpenseTrend} />
-                  </div>
+                <div className="dash-finance-chart" data-testid="income-expense-trend-chart">
+                  <DashboardIncomeExpenseBarChart data={incomeExpenseTrend} />
                 </div>
               )}
             </Card.Content>
@@ -211,52 +167,37 @@ export default function DashboardPage() {
 
       <section className="dash-section" aria-labelledby="dash-fixtures-heading">
         <h2 id="dash-fixtures-heading">Fixtures &amp; Results</h2>
-        <div className="dash-grid">
-          <Card>
-            <Card.Header>
-              <div className="incoming-title">
-                <Card.Title>Next Match</Card.Title>
-                {data && data.incoming.length > 0 ? (
-                  <img
-                    className="incoming-alert"
-                    src="/incoming-alert.gif"
-                    alt=""
-                  />
-                ) : null}
-              </div>
-            </Card.Header>
-            <Card.Content>
-              {data && data.incoming.length === 0 ? (
-                <p className="muted">Nothing scheduled.</p>
-              ) : null}
-              <ul className="dash-list">
-                {data?.incoming.map((event) => (
-                  <li key={event.id}>
-                    <strong>{formatEventWhen(event.date, event.startTime)}</strong>
-                    <span className="muted">
-                      {event.opponent ? `vs ${event.opponent}` : event.name || "Match"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </Card.Content>
-          </Card>
+        <div className="play-fixtures-split">
+          <div className="event-list" aria-label="Next Match" role="group" data-testid="manager-next-match">
+            {data?.incoming[0] ? (
+              <MatchCard
+                event={data.incoming[0]}
+                clubName={session.user?.memberships.find((membership) => membership.clubId === session.clubId)?.club.name ?? "Our Team"}
+                showLineup
+              />
+            ) : data ? (
+              <p className="muted">Nothing scheduled.</p>
+            ) : null}
+          </div>
 
-          <Card>
+          <Card className="play-past-card" variant="transparent">
             <Card.Header>
-              <Card.Title>Past results</Card.Title>
+              <Card.Title>Past Results</Card.Title>
             </Card.Header>
             <Card.Content>
               {data && data.pastResults.length === 0 ? (
                 <p className="muted">No results yet.</p>
               ) : null}
-              <ul className="dash-list">
-                {data?.pastResults.slice(0, 1).map((event) => (
-                  <li key={event.id}>
-                    <strong>{event.name || event.opponent || "Match"}</strong>
-                    {event.opponent && event.opponent !== event.name ? (
-                      <span className="muted">{event.opponent}</span>
-                    ) : null}
+              <ul className="play-past-list" data-testid="manager-past-results">
+                {data?.pastResults.slice(0, 5).map((event) => (
+                  <li key={event.id} className="play-past-item">
+                    <div className="play-past-meta">
+                      <strong>{event.opponent || event.name || "Match"}</strong>
+                      <span className="muted">
+                        {event.date}
+                        {event.location ? ` · ${event.location}` : ""}
+                      </span>
+                    </div>
                     <span className={scoreResultClass(event.result)}>
                       {event.scoreFor}–{event.scoreAgainst}
                     </span>
@@ -266,25 +207,13 @@ export default function DashboardPage() {
             </Card.Content>
           </Card>
 
-          <Card>
-            <Card.Header>
-              <Card.Title>Yearly Result</Card.Title>
-            </Card.Header>
-            <Card.Content>
-              <YearResultsChart
-                wins={data?.wins ?? 0}
-                draws={data?.draws ?? 0}
-                losses={data?.losses ?? 0}
-              />
-            </Card.Content>
-          </Card>
         </div>
       </section>
 
       <section className="dash-section" aria-labelledby="dash-players-heading">
         <div className="dash-section-heading">
           <h2 id="dash-players-heading">Players</h2>
-          <Chip data-testid="player-count-chip">{data?.playerCount ?? players.length}</Chip>
+          <Chip data-testid="player-count-chip">{data?.playerCount ?? "–"}</Chip>
         </div>
         <div className="dash-grid">
           <Card>
@@ -334,68 +263,9 @@ export default function DashboardPage() {
           </Card>
         </div>
 
-        <Table>
-          <Table.ScrollContainer>
-            <Table.Content
-              aria-label="Players"
-              sortDescriptor={playerSort}
-              onSortChange={(descriptor) => onTableSort(descriptor, setPlayerSort)}
-            >
-              <Table.Header>
-                <SortableColumn id="name" label="Player" isRowHeader />
-                <SortableColumn id="position" label="Position" />
-                <SortableColumn id="shirtNumber" label="No." />
-                <SortableColumn id="status" label="Status" />
-                <SortableColumn id="attendance" label="Attendance" />
-              </Table.Header>
-              <Table.Body>
-                {orderedPlayers.length === 0 ? (
-                  <Table.Row>
-                    <Table.Cell>No players yet.</Table.Cell>
-                    <Table.Cell />
-                    <Table.Cell />
-                    <Table.Cell />
-                    <Table.Cell />
-                  </Table.Row>
-                ) : (
-                  orderedPlayers.map((player) => (
-                    <Table.Row key={player.id}>
-                      <Table.Cell>
-                        <Link href={`/roster/${player.id}`}>{player.name}</Link>
-                      </Table.Cell>
-                      <Table.Cell>{canonicalPosition(player.position) || "–"}</Table.Cell>
-                      <Table.Cell>{player.shirtNumber ?? "–"}</Table.Cell>
-                      <Table.Cell>
-                        <Chip color={statusColor(player.status)} size="sm" variant="soft">
-                          {playerStatusLabel(player.status)}
-                        </Chip>
-                      </Table.Cell>
-                      <Table.Cell>
-                        <div className="row">
-                          {(player.recentAttendance ?? []).length === 0 ? (
-                            <span className="muted">–</span>
-                          ) : (
-                            player.recentAttendance?.map((mark, index) => (
-                              <Chip
-                                key={`${player.id}-${index}`}
-                                aria-label={mark === "S" ? "Present" : "Absent"}
-                                color={mark === "S" ? "success" : "danger"}
-                                size="sm"
-                                variant="primary"
-                              >
-                                {mark}
-                              </Chip>
-                            ))
-                          )}
-                        </div>
-                      </Table.Cell>
-                    </Table.Row>
-                  ))
-                )}
-              </Table.Body>
-            </Table.Content>
-          </Table.ScrollContainer>
-        </Table>
+        {session.status === "in" && session.token && session.clubId && managesClub(session.role) && (
+          <DashboardPlayersTable key={session.user?.id} token={session.token} clubId={session.clubId} />
+        )}
       </section>
         </>
       )}
@@ -425,18 +295,4 @@ function StatList({
       ))}
     </ol>
   );
-}
-
-function YearResultsChart({
-  wins,
-  draws,
-  losses,
-}: {
-  wins: number;
-  draws: number;
-  losses: number;
-}) {
-  if (wins + draws + losses === 0)
-    return <p className="muted">No results this year.</p>;
-  return <YearResultsPieChart wins={wins} draws={draws} losses={losses} />;
 }

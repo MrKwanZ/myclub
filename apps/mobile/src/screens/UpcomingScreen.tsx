@@ -6,18 +6,16 @@ import {
   formatEventCardDate,
   formatEventWhen,
   isWithinHoursOfStart,
-  localISODate,
-  playerStatusReportSchema,
   recorderLabel,
   type ClubEvent,
   type PlayerSummary,
 } from "@myclub/shared";
-import { Activity, Shield, Users } from "lucide-react-native";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useToast } from "heroui-native";
+import { Shield, Users } from "lucide-react-native";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ApiError, api } from "../api";
 import { LineupPreviewModal } from "../components/LineupPitch";
-import { DatePickerField, DateRangeField } from "../heroui-adapt";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
 import { dashboardResultColor } from "./ManagerDashboardScreen";
@@ -26,8 +24,6 @@ import {
   Button,
   Card,
   EmptyState,
-  Field,
-  ModalSheet,
   Pill,
   SectionHeader,
   SegmentedControl,
@@ -39,6 +35,9 @@ export type PlayerReply = "present" | "maybe" | "absent";
 export function PlayDashboardScreen() {
   const session = useSession();
   const { colors } = useTheme();
+  const { toast } = useToast();
+  const attendanceToastShown = useRef(false);
+  const [tab, setTab] = useState<"fixture" | "data">("fixture");
   const [events, setEvents] = useState<ClubEvent[]>([]);
   const [matches, setMatches] = useState<ClubEvent[]>([]);
   const [summary, setSummary] = useState<PlayerSummary | null>(null);
@@ -50,15 +49,6 @@ export function PlayDashboardScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const [previewEvent, setPreviewEvent] = useState<ClubEvent | null>(null);
-  const [statusOpen, setStatusOpen] = useState(false);
-  const [statusKind, setStatusKind] = useState<"injury" | "leave">("injury");
-  const [injuryArea, setInjuryArea] = useState("");
-  const [expectedReturnDate, setExpectedReturnDate] = useState(localISODate());
-  const [remarks, setRemarks] = useState("");
-  const [leaveStart, setLeaveStart] = useState(localISODate());
-  const [leaveEnd, setLeaveEnd] = useState(localISODate());
-  const [statusError, setStatusError] = useState<string | null>(null);
-  const [statusPending, setStatusPending] = useState(false);
 
   const load = useCallback(async () => {
     if (!session.token || !session.clubId) return;
@@ -115,47 +105,6 @@ export function PlayDashboardScreen() {
     }
   }
 
-  async function submitStatus() {
-    if (!session.token || !session.clubId) return;
-    setStatusError(null);
-    const body =
-      statusKind === "injury"
-        ? { kind: "injury" as const, injuryArea, expectedReturnDate, remarks }
-        : { kind: "leave" as const, leaveStart, leaveEnd };
-    const checked = playerStatusReportSchema.safeParse(body);
-    if (!checked.success) {
-      setStatusError(checked.error.issues[0]?.message ?? "Check your status details.");
-      return;
-    }
-    setStatusPending(true);
-    try {
-      await api.reportStatus(
-        session.token,
-        session.clubId,
-        statusKind === "injury"
-          ? {
-              kind: "injury",
-              injuryArea: checked.data.injuryArea,
-              expectedReturnDate: checked.data.expectedReturnDate ?? "",
-              remarks: checked.data.remarks,
-            }
-          : {
-              kind: "leave",
-              leaveStart: checked.data.leaveStart ?? "",
-              leaveEnd: checked.data.leaveEnd ?? "",
-            },
-      );
-      setStatusOpen(false);
-      setInjuryArea("");
-      setRemarks("");
-      setNotice(statusKind === "injury" ? "Injury report sent to club managers." : "Leave request sent to club managers.");
-    } catch (err) {
-      setStatusError(err instanceof ApiError ? err.message : "Could not submit status report.");
-    } finally {
-      setStatusPending(false);
-    }
-  }
-
   const canReply = session.role === "player" && playerLinked;
   const recentMatches = matches.slice(0, 5);
   const belowThreshold =
@@ -164,6 +113,16 @@ export function PlayDashboardScreen() {
     summary.attendanceAlertEnabled &&
     summary.attendanceAlertPercent != null &&
     summary.attendanceRate < summary.attendanceAlertPercent;
+
+  useEffect(() => {
+    if (!loaded || !belowThreshold || !summary || attendanceToastShown.current) return;
+    attendanceToastShown.current = true;
+    toast.show({
+      variant: "warning",
+      label: "Attendance alert",
+      description: `Your attendance (${summary.attendanceRate}%) is below the ${summary.attendanceAlertPercent}% club target.`,
+    });
+  }, [belowThreshold, loaded, summary, toast]);
 
   return (
     <ScrollView
@@ -181,84 +140,95 @@ export function PlayDashboardScreen() {
         />
       }
     >
-      <View style={styles.greetingRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: colors.ink }]}>
-            {dashboardGreeting(session.user?.name ?? "")}
-          </Text>
-          <Text style={{ color: colors.inkMuted, fontSize: 14 }}>
-            {session.activeClub?.name ?? "MyClub"}
-          </Text>
-        </View>
-        {canReply ? (
-          <Button
-            label="Update Status"
-            kind="utility"
-            compact
-            icon={<Activity size={15} color={colors.ink} />}
-            onPress={() => {
-              setStatusError(null);
-              setStatusOpen(true);
-            }}
-          />
-        ) : null}
-      </View>
+      <Text style={[styles.title, { color: colors.ink }]}>
+        {dashboardGreeting(session.user?.name ?? "")}
+      </Text>
 
       {error ? <Banner text={error} /> : null}
       {notice ? <Banner text={notice} ok /> : null}
-      {belowThreshold ? (
-        <Banner
-          tone="warning"
-          text={`Your attendance (${summary.attendanceRate}%) is below the ${summary.attendanceAlertPercent}% club target.`}
-        />
-      ) : null}
 
-      <SectionHeader title="Upcoming Fixtures" subtitle="RSVP closes 12 hours before kickoff" />
-      {!loaded ? (
-        <>
-          <SkeletonBlock height={110} />
-          <SkeletonBlock height={110} />
-        </>
-      ) : events.length === 0 ? (
-        <EmptyState title="Nothing scheduled" subtitle="No upcoming training or matches yet." />
-      ) : (
-        events.map((event) => (
-          <EventCard
-            key={event.id}
-            event={event}
-            canReply={canReply}
-            pending={pendingId === event.id}
-            onReply={(status) => void reply(event.id, status)}
-            onPreviewLineup={event.lineup ? () => setPreviewEvent(event) : undefined}
-          />
-        ))
-      )}
+      <SegmentedControl
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "fixture", label: "Fixture" },
+          { value: "data", label: "My Data" },
+        ]}
+      />
 
-      {summary && summary.playerLinked ? (
+      {tab === "fixture" ? (
         <>
-          <SectionHeader title="My Club Data" subtitle="Personal season performance" />
-          <View style={styles.statsGrid}>
-            <Card style={styles.statCard}>
-              <Text style={[styles.statLabel, { color: colors.inkMuted }]}>Attendance</Text>
-              <Text style={[styles.statValue, { color: belowThreshold ? colors.danger : colors.ink }]}>
-                {summary.attendanceRate}%
-              </Text>
-            </Card>
-            <Card style={styles.statCard}>
-              <Text style={[styles.statLabel, { color: colors.inkMuted }]}>Goals</Text>
-              <Text style={[styles.statValue, { color: colors.ink }]}>{summary.goals}</Text>
-            </Card>
-            <Card style={styles.statCard}>
-              <Text style={[styles.statLabel, { color: colors.inkMuted }]}>Assists</Text>
-              <Text style={[styles.statValue, { color: colors.ink }]}>{summary.assists}</Text>
-            </Card>
-            {summary.isGoalkeeper ? (
-              <Card style={styles.statCard}>
-                <Text style={[styles.statLabel, { color: colors.inkMuted }]}>Save %</Text>
-                <Text style={[styles.statValue, { color: colors.primary }]}>{summary.savePercentage}%</Text>
+          <SectionHeader title="Upcoming Fixtures" subtitle="RSVP closes 12 hours before kickoff" />
+          {!loaded ? (
+            <>
+              <SkeletonBlock height={110} />
+              <SkeletonBlock height={110} />
+            </>
+          ) : events.length === 0 ? (
+            <EmptyState title="Nothing scheduled" subtitle="No upcoming training or matches yet." />
+          ) : (
+            events.map((event) => (
+              <EventCard
+                key={event.id}
+                event={event}
+                canReply={canReply}
+                pending={pendingId === event.id}
+                onReply={(status) => void reply(event.id, status)}
+                onPreviewLineup={event.lineup ? () => setPreviewEvent(event) : undefined}
+              />
+            ))
+          )}
+
+          <SectionHeader title="Recent Results" subtitle="Latest finished matches" />
+          {recentMatches.length === 0 ? (
+            <EmptyState title="No match results yet" subtitle="Completed matches will appear here." />
+          ) : (
+            recentMatches.map((match) => (
+              <Card key={match.id}>
+                <View style={styles.spread}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ color: colors.ink, fontSize: 15, fontWeight: "700" }}>
+                      {match.name || eventSummary(match)}
+                    </Text>
+                    <Text style={{ color: colors.inkMuted, fontSize: 13 }}>
+                      {formatEventCardDate(match.date)} · {match.location}
+                    </Text>
+                  </View>
+                  {match.scoreFor != null && match.scoreAgainst != null ? (
+                    <Text
+                      style={{
+                        color: dashboardResultColor(match.result, colors),
+                        fontWeight: "700",
+                        fontSize: 18,
+                      }}
+                    >
+                      {match.scoreFor} – {match.scoreAgainst}
+                    </Text>
+                  ) : (
+                    <Pill text={eventTypeLabel(match.type)} tone={match.type} />
+                  )}
+                </View>
+                {match.lineup ? (
+                  <Button
+                    label="View Lineup"
+                    kind="utility"
+                    compact
+                    icon={<Users size={14} color={colors.ink} />}
+                    onPress={() => setPreviewEvent(match)}
+                  />
+                ) : null}
               </Card>
-            ) : null}
-          </View>
+            ))
+          )}
+        </>
+      ) : summary && summary.playerLinked ? (
+        <>
+          <StatRow label="Attendance" value={`${summary.attendanceRate}%`} danger={belowThreshold} colors={colors} />
+          <StatRow label="Goals" value={String(summary.goals)} colors={colors} />
+          <StatRow label="Assists" value={String(summary.assists)} colors={colors} />
+          {summary.isGoalkeeper ? (
+            <StatRow label="Save %" value={`${summary.savePercentage}%`} colors={colors} />
+          ) : null}
           {summary.performanceGoals || summary.comments ? (
             <Card>
               {summary.performanceGoals ? (
@@ -284,43 +254,8 @@ export function PlayDashboardScreen() {
             </Card>
           ) : null}
         </>
-      ) : null}
-
-      <SectionHeader title="Recent Results" subtitle="Latest finished matches" />
-      {recentMatches.length === 0 ? (
-        <EmptyState title="No match results yet" subtitle="Completed matches will appear here." />
       ) : (
-        recentMatches.map((match) => (
-          <Card key={match.id}>
-            <View style={styles.spread}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ color: colors.ink, fontSize: 15, fontWeight: "700" }}>
-                  {match.name || eventSummary(match)}
-                </Text>
-                <Text style={{ color: colors.inkMuted, fontSize: 13 }}>
-                  {formatEventCardDate(match.date)} · {match.location}
-                </Text>
-              </View>
-              {match.scoreFor != null && match.scoreAgainst != null ? (
-                <Pill
-                  text={`${match.scoreFor} – ${match.scoreAgainst}${match.result ? ` · ${match.result.toUpperCase()}` : ""}`}
-                  tone={match.result ?? undefined}
-                />
-              ) : (
-                <Pill text={eventTypeLabel(match.type)} tone={match.type} />
-              )}
-            </View>
-            {match.lineup ? (
-              <Button
-                label="View Lineup"
-                kind="utility"
-                compact
-                icon={<Users size={14} color={colors.ink} />}
-                onPress={() => setPreviewEvent(match)}
-              />
-            ) : null}
-          </Card>
-        ))
+        <EmptyState title="No player data" subtitle="Your club stats will appear here." />
       )}
 
       <LineupPreviewModal
@@ -329,64 +264,28 @@ export function PlayDashboardScreen() {
         lineup={previewEvent?.lineup}
         onClose={() => setPreviewEvent(null)}
       />
-
-      <ModalSheet
-        visible={statusOpen}
-        title="Update Player Status"
-        onClose={() => setStatusOpen(false)}
-        footer={
-          <>
-            <Button label="Cancel" kind="utility" onPress={() => setStatusOpen(false)} style={{ flex: 1 }} />
-            <Button
-              label={statusPending ? "Submitting…" : "Submit"}
-              disabled={statusPending}
-              onPress={() => void submitStatus()}
-              style={{ flex: 1 }}
-            />
-          </>
-        }
-      >
-        <SegmentedControl
-          value={statusKind}
-          onChange={setStatusKind}
-          options={[
-            { value: "injury", label: "Injury Report" },
-            { value: "leave", label: "Leave Request" },
-          ]}
-        />
-        {statusError ? <Banner text={statusError} /> : null}
-        {statusKind === "injury" ? (
-          <>
-            <Field
-              label="Injury Area"
-              value={injuryArea}
-              onChangeText={setInjuryArea}
-              placeholder="Right hamstring"
-            />
-            <DatePickerField label="Expected Return Date" value={expectedReturnDate} onChange={setExpectedReturnDate} />
-            <Field
-              label="Remarks (optional)"
-              value={remarks}
-              onChangeText={setRemarks}
-              multiline
-              placeholder="Seeing physio this week"
-            />
-          </>
-        ) : (
-          <>
-            <DateRangeField
-              label="Leave"
-              start={leaveStart}
-              end={leaveEnd}
-              onChange={({ start, end }) => {
-                setLeaveStart(start);
-                setLeaveEnd(end);
-              }}
-            />
-          </>
-        )}
-      </ModalSheet>
     </ScrollView>
+  );
+}
+
+function StatRow({
+  label,
+  value,
+  danger,
+  colors,
+}: {
+  label: string;
+  value: string;
+  danger?: boolean;
+  colors: { ink: string; inkMuted: string; danger: string; canvas: string };
+}) {
+  return (
+    <Card>
+      <View style={styles.spread}>
+        <Text style={{ color: colors.inkMuted, fontSize: 14, fontWeight: "600" }}>{label}</Text>
+        <Text style={{ color: danger ? colors.danger : colors.ink, fontSize: 20, fontWeight: "700" }}>{value}</Text>
+      </View>
+    </Card>
   );
 }
 
@@ -510,13 +409,8 @@ export function EventCard({
 
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 14, paddingBottom: 36 },
-  greetingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   title: { fontSize: 32, fontWeight: "700", letterSpacing: -0.96 },
   spread: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
   row: { flexDirection: "row", gap: 8 },
   lockedRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  statCard: { flexGrow: 1, flexBasis: "45%", gap: 4 },
-  statLabel: { fontSize: 12, fontWeight: "600" },
-  statValue: { fontSize: 24, fontWeight: "700" },
 });

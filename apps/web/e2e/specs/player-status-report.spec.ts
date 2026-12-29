@@ -4,15 +4,34 @@ import { ShellPage } from "../pages/ShellPage";
 import { uniqueEmail } from "../fixtures/api";
 import { expect, test } from "../fixtures/test";
 
-function isoOn(day: number) {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${String(day).padStart(2, "0")}`;
+function isoDate(date: Date) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
 }
 
-function dayLabel(day: number) {
-  const month = new Date().toLocaleDateString("en-GB", { month: "long" });
-  return new RegExp(`${month} ${day},`);
+function addDays(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return date;
+}
+
+function dayLabel(date: Date) {
+  const month = date.toLocaleDateString("en-GB", { month: "long" });
+  return new RegExp(`${month} ${date.getDate()},`);
+}
+
+async function pickCalendarDay(
+  page: import("@playwright/test").Page,
+  gridName: string,
+  date: Date,
+) {
+  const grid = page.getByRole("grid", { name: gridName });
+  const label = dayLabel(date);
+  if (!(await grid.getByRole("button", { name: label }).first().isVisible().catch(() => false))) {
+    await page.locator("[data-slot='calendar-nav-button'][slot='next']").click();
+  }
+  await grid.getByRole("button", { name: label }).click();
 }
 
 test.describe("Player status reports", () => {
@@ -29,6 +48,10 @@ test.describe("Player status reports", () => {
     const email = uniqueEmail("statusplayer");
     const password = "Password123!";
     await api.createPlayerAccount(mgr.token, mgr.clubId, player.id, { email, password });
+
+    const injuryReturn = addDays(7);
+    const leaveStart = addDays(0);
+    const leaveEnd = addDays(2);
 
     const auth = new AuthPage(page);
     const shell = new ShellPage(page);
@@ -47,14 +70,14 @@ test.describe("Player status reports", () => {
     await injury.getByLabel("Injured Area").fill("Ankle");
     await injury.getByLabel("Remarks").fill("Twisted in training");
     await injury.locator("[data-slot='date-picker-trigger']").click();
-    await page.getByRole("grid", { name: "Expected Return Date" }).getByRole("button", { name: dayLabel(15) }).click();
+    await pickCalendarDay(page, "Expected Return Date", injuryReturn);
     await injury.getByRole("button", { name: "Submit" }).click();
     await expect(injury).toBeHidden();
 
     await shell.signOut();
     await auth.login(mgr.email, mgr.password);
     await expect(page).toHaveURL(/\/dashboard/);
-    const injuryMessage = injuryStatusMessage(playerName, "Ankle", isoOn(15));
+    const injuryMessage = injuryStatusMessage(playerName, "Ankle", isoDate(injuryReturn));
     await expect(page.getByText(injuryMessage)).toBeVisible();
     await expect(page.getByText("Twisted in training")).toBeVisible();
     await expect(page.getByText(injuryMessage)).toBeHidden({ timeout: 12_000 });
@@ -62,7 +85,7 @@ test.describe("Player status reports", () => {
     await page.goto(`/roster/${player.id}`);
     await expect(page.getByText("Injured", { exact: true })).toBeVisible();
     await expect(page.getByText("Expected return date")).toBeVisible();
-    await expect(page.getByText(formatDayMonth(isoOn(15)))).toBeVisible();
+    await expect(page.getByText(formatDayMonth(isoDate(injuryReturn)))).toBeVisible();
 
     await shell.signOut();
     await auth.login(mgr.email, mgr.password);
@@ -76,22 +99,22 @@ test.describe("Player status reports", () => {
     await page.getByRole("menuitem", { name: "Request on Leave" }).click();
     const leave = page.getByRole("dialog", { name: "Request on Leave" });
     await leave.locator("[data-slot='date-range-picker-trigger']").click();
-    const grid = page.getByRole("grid", { name: "Leave Period" });
-    await grid.getByRole("button", { name: dayLabel(10) }).click();
-    await grid.getByRole("button", { name: dayLabel(20) }).click();
+    await pickCalendarDay(page, "Leave Period", leaveStart);
+    await pickCalendarDay(page, "Leave Period", leaveEnd);
+    await leave.getByLabel("Reason of Leave").fill("Family trip");
     await leave.getByRole("button", { name: "Submit" }).click();
     await expect(leave).toBeHidden();
 
     await shell.signOut();
     await auth.login(mgr.email, mgr.password);
-    const leaveMessage = leaveStatusMessage(playerName, isoOn(10), isoOn(20));
+    const leaveMessage = leaveStatusMessage(playerName, isoDate(leaveStart), isoDate(leaveEnd));
     await expect(page.getByText(leaveMessage)).toBeVisible();
     await expect(page.getByText(injuryMessage)).toHaveCount(0);
 
     await page.goto(`/roster/${player.id}`);
     await expect(page.getByText("On Leave", { exact: true })).toBeVisible();
-    await expect(page.getByText(formatDayMonth(isoOn(10)))).toBeVisible();
-    await expect(page.getByText(formatDayMonth(isoOn(20)))).toBeVisible();
+    await expect(page.getByText(formatDayMonth(isoDate(leaveStart)))).toBeVisible();
+    await expect(page.getByText(formatDayMonth(isoDate(leaveEnd)))).toBeVisible();
     await expect(page.getByText("Expected return date")).toHaveCount(0);
   });
 });

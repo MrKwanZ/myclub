@@ -11,6 +11,7 @@ import { useSession } from "@/lib/session";
 import { dashboardGreeting, managesClub, roleLabel, userInitials } from "@myclub/shared";
 import {
   Calendar,
+  ChartNoAxesCombined,
   CreditCard,
   FileUser,
   Gauge,
@@ -31,6 +32,7 @@ const managerLinks = [
   { href: "/lineup", label: "Lineup", icon: RectangleCircle },
   { href: "/finance", label: "Finance", icon: CreditCard },
   { href: "/inventory", label: "Inventory", icon: Package },
+  { href: "/stats", label: "Stats", icon: ChartNoAxesCombined },
 ] as const;
 
 const playerLinks = [

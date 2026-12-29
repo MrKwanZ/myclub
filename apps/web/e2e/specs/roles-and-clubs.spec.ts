@@ -4,7 +4,7 @@ import { SEED } from "../fixtures/seed";
 
 test.describe("Role guards, multi-club switching, and theme", () => {
   test("unauthenticated visitor is redirected from protected routes to /login", async ({ page }) => {
-    for (const route of ["/dashboard", "/roster", "/calendar", "/finance", "/account", "/play"]) {
+    for (const route of ["/dashboard", "/roster", "/calendar", "/finance", "/inventory", "/stats", "/account", "/play"]) {
       await page.goto(route);
       await expect(page).toHaveURL(/\/login/);
     }
@@ -43,7 +43,7 @@ test.describe("Role guards, multi-club switching, and theme", () => {
     test.use({ storageState: "e2e/.auth/player.json" });
 
     test("player is redirected away from manager routes to /play", async ({ page }) => {
-      for (const route of ["/dashboard", "/roster", "/calendar", "/matches", "/attendance", "/finance", "/account"]) {
+      for (const route of ["/dashboard", "/roster", "/calendar", "/matches", "/attendance", "/finance", "/inventory", "/stats", "/account"]) {
         await page.goto(route);
         await expect(page).toHaveURL(/\/play/);
       }

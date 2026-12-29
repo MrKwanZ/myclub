@@ -2,6 +2,7 @@ import {
   addDays,
   eventTypeLabel,
   lineupWriteSchema,
+  clubPerformance,
   localISODate,
   resultFromScores,
   type EventType,
@@ -121,7 +122,7 @@ export async function dashboardFor(clubId: string, db: PrismaClient = prisma) {
   const yearStart = utcDate(`${currentYear}-01-01`);
   const yearEnd = utcDate(`${currentYear}-12-31`);
 
-  const [playerCount, attendanceRows, results, balance, upcoming, transactions, scorers, assists, injured, pastResults] =
+  const [playerCount, attendanceRows, results, balance, upcoming, transactions, scorers, assists, injured, pastResults, incoming] =
     await Promise.all([
     db.player.count({ where: { clubId, status: { not: "left" } } }),
     db.attendance.findMany({
@@ -169,6 +170,11 @@ export async function dashboardFor(clubId: string, db: PrismaClient = prisma) {
       orderBy: [{ date: "desc" }, { startTime: "desc" }],
       take: 8,
     }),
+    db.event.findMany({
+      where: { clubId, type: "match", result: null, date: { gte: todayDate } },
+      orderBy: [{ date: "asc" }, { startTime: "asc" }],
+      take: 8,
+    }),
   ]);
 
   const attended = attendanceRows.filter((row) => row.status === "present" || row.status === "late").length;
@@ -203,9 +209,40 @@ export async function dashboardFor(clubId: string, db: PrismaClient = prisma) {
       injuryArea: player.injuryArea,
       expectedReturnDate: player.expectedReturnDate ? isoFromDb(player.expectedReturnDate) : null,
     })),
-    incoming: upcoming.filter((event) => event.type === "match").map((event) => eventDto(event)),
+    incoming: incoming.map((event) => eventDto(event)),
     pastResults: pastResults.map((event) => eventDto(event)),
     upcoming: upcoming.map((event) => eventDto(event)),
+  };
+}
+
+export async function statsFor(clubId: string, db: PrismaClient = prisma) {
+  const today = localISODate();
+  const currentYear = today.slice(0, 4);
+  const yearStart = utcDate(`${currentYear}-01-01`);
+  const yearEnd = utcDate(`${currentYear}-12-31`);
+  const [matches, scorers, assists] = await Promise.all([
+    db.event.findMany({
+      where: { clubId, type: "match", result: { not: null }, date: { gte: yearStart, lte: yearEnd } },
+      select: { result: true, scoreFor: true, scoreAgainst: true },
+    }),
+    db.player.findMany({
+      where: { clubId, status: { not: "left" }, goals: { gt: 0 } },
+      orderBy: [{ goals: "desc" }, { name: "asc" }],
+      take: 3,
+      select: { id: true, name: true, goals: true },
+    }),
+    db.player.findMany({
+      where: { clubId, status: { not: "left" }, assists: { gt: 0 } },
+      orderBy: [{ assists: "desc" }, { name: "asc" }],
+      take: 3,
+      select: { id: true, name: true, assists: true },
+    }),
+  ]);
+  return {
+    period: currentYear,
+    ...clubPerformance(matches),
+    topScorers: scorers.map((player) => ({ id: player.id, name: player.name, total: player.goals })),
+    topAssists: assists.map((player) => ({ id: player.id, name: player.name, total: player.assists })),
   };
 }
 

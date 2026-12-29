@@ -112,7 +112,6 @@ export function ManagerDashboardScreen() {
     >
       <View>
         <Text style={[styles.title, { color: colors.ink }]}>{dashboardGreeting(session.user?.name ?? "")}</Text>
-        <Text style={{ color: colors.inkMuted, fontSize: 14 }}>{session.activeClub?.name ?? "Club Overview"}</Text>
       </View>
 
       {error ? <Banner text={error} /> : null}

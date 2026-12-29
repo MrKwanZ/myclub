@@ -164,6 +164,11 @@ export function last12MonthsIncomeExpense(
   return { months, balance: balanceCents / 100 };
 }
 
+/** Keep the most recent six months of a chronological monthly series. */
+export function recentSixMonths<T>(months: T[]): T[] {
+  return months.slice(-6);
+}
+
 /** Returns the most recent transactions sorted by date descending, then id descending. */
 export function recentTransactions<T extends { date: string; id: string }>(
   transactions: T[],

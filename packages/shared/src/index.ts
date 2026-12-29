@@ -7,6 +7,7 @@ import { jerseyDataUrlSchema, type MatchLineup } from "./lineup";
 
 export * from "./dates";
 export * from "./display";
+export * from "./clubStats";
 export * from "./playerLeaveStatus";
 export * from "./labels";
 export * from "./lineup";
@@ -275,6 +276,7 @@ export const playerStatusReportSchema = z
     remarks: statusRemarksSchema.optional().default(""),
     leaveStart: dateSchema.nullable().optional(),
     leaveEnd: dateSchema.nullable().optional(),
+    leaveReason: statusRemarksSchema.optional().default(""),
   })
   .superRefine((value, ctx) => {
     if (value.kind === "injury") {

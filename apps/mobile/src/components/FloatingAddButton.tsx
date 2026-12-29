@@ -4,8 +4,10 @@ import {
   CreditCardPlus,
   Megaphone,
   PackagePlus,
+  Plane,
   Plus,
   RectangleCircle,
+  TriangleAlert,
   UserRoundPlus,
 } from "lucide-react-native";
 import type { ComponentType } from "react";
@@ -18,7 +20,7 @@ import { Button } from "../ui";
 
 export type FloatingAction = CreateAction | "lineup";
 
-const items: {
+const managerItems: {
   action: FloatingAction;
   label: string;
   icon: ComponentType<{ size?: number; color?: string }>;
@@ -31,10 +33,22 @@ const items: {
   { action: "lineup", label: "New Lineup", icon: RectangleCircle },
 ];
 
+const playerItems: typeof managerItems = [
+  { action: "injury", label: "Injury Report", icon: TriangleAlert },
+  { action: "leave", label: "Leave Request", icon: Plane },
+];
+
 /** Plus button fixed at the lower right. Its menu replaces the page-level create buttons. */
-export function FloatingAddButton({ onSelect }: { onSelect: (action: FloatingAction) => void }) {
+export function FloatingAddButton({
+  role,
+  onSelect,
+}: {
+  role: "manager" | "player";
+  onSelect: (action: FloatingAction) => void;
+}) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const items = role === "player" ? playerItems : managerItems;
 
   return (
     <View pointerEvents="box-none" style={styles.overlay}>

@@ -14,6 +14,7 @@ import { AnnouncementModal } from "./components/AnnouncementModal";
 import { ClubHeader } from "./components/ClubHeader";
 import { CreateRecordHost } from "./components/CreateRecordHost";
 import { FloatingAddButton, type FloatingAction } from "./components/FloatingAddButton";
+import { PlayerStatusHost } from "./components/PlayerStatusHost";
 import { CreateActionsProvider, useCreateActions, useOpenCreate } from "./createActions";
 import type {
   AuthStackParamList,
@@ -87,7 +88,7 @@ export function AuthShell() {
           )}
         </AuthStack.Screen>
         <AuthStack.Screen name="Register">
-          {({ navigation }) => <RegisterScreen onBack={() => navigation.goBack()} />}
+          {({ navigation }) => <RegisterScreen onGoSignIn={() => navigation.navigate("Login")} />}
         </AuthStack.Screen>
         <AuthStack.Screen
           name="Privacy"
@@ -360,11 +361,15 @@ function ClubShell() {
           </NavigationContainer>
         </View>
 
-        {session.isManager && showsFloatingAdd(routeName) ? (
-          <FloatingAddButton onSelect={openFloatingAction} />
+        {(session.isManager || session.role === "player") && showsFloatingAdd(routeName) ? (
+          <FloatingAddButton
+            role={session.isManager ? "manager" : "player"}
+            onSelect={openFloatingAction}
+          />
         ) : null}
         <AnnouncementCreateHost />
         <CreateRecordHost />
+        {session.role === "player" ? <PlayerStatusHost /> : null}
       </View>
   );
 }

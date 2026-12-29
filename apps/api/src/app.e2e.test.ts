@@ -378,6 +378,18 @@ describe("NestJS API integration (mocked Prisma)", () => {
     assert.equal(adminDashboard.status, 200);
     assert.equal(adminDashboard.body.balance, "109.50");
 
+    const playerStats = await request(app.getHttpServer())
+      .get(`/clubs/${clubRecord.id}/stats`)
+      .set("Authorization", `Bearer ${playerToken}`);
+    assert.equal(playerStats.status, 403);
+
+    const managerStats = await request(app.getHttpServer())
+      .get(`/clubs/${clubRecord.id}/stats`)
+      .set("Authorization", `Bearer ${managerToken}`);
+    assert.equal(managerStats.status, 200);
+    assert.equal(typeof managerStats.body.matchesPlayed, "number");
+    assert.equal(Array.isArray(managerStats.body.topScorers), true);
+
     const nonAdmin = await request(app.getHttpServer())
       .get("/admin/users")
       .set("Authorization", `Bearer ${managerToken}`);

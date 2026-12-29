@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { useToast } from "heroui-native";
 import { api } from "../api";
 import { PlayDashboardScreen } from "../screens/UpcomingScreen";
 import { useSession } from "../session";
@@ -24,7 +25,7 @@ describe("Player Dashboard Screen", () => {
     });
   });
 
-  it("renders upcoming fixtures, personal stats, RSVP actions, and injury status report modal", async () => {
+  function mockDashboard(attendanceRate = 85) {
     jest.spyOn(api, "events").mockImplementation(async (_t, _c, query) => {
       if (query?.upcoming === "1") {
         return {
@@ -69,7 +70,7 @@ describe("Player Dashboard Screen", () => {
 
     jest.spyOn(api, "mySummary").mockResolvedValue({
       playerLinked: true,
-      attendanceRate: 85,
+      attendanceRate,
       totalEvents: 10,
       attendanceAlertEnabled: true,
       attendanceAlertPercent: 75,
@@ -81,38 +82,47 @@ describe("Player Dashboard Screen", () => {
       comments: "Great pressing intensity",
       performanceGoals: "Score 10 goals this season",
     });
+  }
 
+  it("renders Fixture and My Data tabs, RSVP actions, and no club name under the greeting", async () => {
+    mockDashboard();
     const setAttendanceSpy = jest
       .spyOn(api, "setAttendance")
       .mockResolvedValue({ attendance: { status: "present", recordedBy: "player" } });
 
-    const reportStatusSpy = jest
-      .spyOn(api, "reportStatus")
-      .mockResolvedValue({ player: {} as never });
-
     await render(<PlayDashboardScreen />);
 
     await waitFor(() => expect(screen.getByText("League Match vs Rovers")).toBeTruthy());
-    expect(screen.getByText("85%")).toBeTruthy();
-    expect(screen.getByText("Score 10 goals this season")).toBeTruthy();
-    expect(screen.getByText("3 – 1 · WIN")).toBeTruthy();
+    expect(screen.getByText("Fixture")).toBeTruthy();
+    expect(screen.getByText("My Data")).toBeTruthy();
+    expect(screen.queryByText("Eastside FC")).toBeNull();
+    expect(screen.queryByLabelText("Update Status")).toBeNull();
+    expect(screen.getByText("3 – 1")).toBeTruthy();
 
     await fireEvent.press(screen.getByText("Present"));
     await waitFor(() =>
       expect(setAttendanceSpy).toHaveBeenCalledWith("tok_player", "c1", "ev1", { status: "present" }),
     );
 
-    await fireEvent.press(screen.getByLabelText("Update Status"));
-    await waitFor(() => expect(screen.getByText("Update Player Status")).toBeTruthy());
+    await fireEvent.press(screen.getByText("My Data"));
+    expect(screen.getByText("85%")).toBeTruthy();
+    expect(screen.getByText("Attendance")).toBeTruthy();
+    expect(screen.getByText("Goals")).toBeTruthy();
+    expect(screen.getByText("Score 10 goals this season")).toBeTruthy();
+  });
 
-    await fireEvent.changeText(screen.getByPlaceholderText("Right hamstring"), "Left calf");
-    await fireEvent.press(screen.getByText("Submit"));
+  it("shows the attendance alert as a toast on the next login", async () => {
+    mockDashboard(60);
+    const show = jest.fn();
+    (useToast as jest.Mock).mockReturnValue({ toast: { show } });
 
+    await render(<PlayDashboardScreen />);
     await waitFor(() =>
-      expect(reportStatusSpy).toHaveBeenCalledWith(
-        "tok_player",
-        "c1",
-        expect.objectContaining({ kind: "injury", injuryArea: "Left calf" }),
+      expect(show).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variant: "warning",
+          description: "Your attendance (60%) is below the 75% club target.",
+        }),
       ),
     );
   });

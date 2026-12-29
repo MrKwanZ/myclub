@@ -251,7 +251,7 @@ export const api = {
     clubId: string,
     body:
       | { kind: "injury"; injuryArea: string; expectedReturnDate: string; remarks?: string }
-      | { kind: "leave"; leaveStart: string; leaveEnd: string },
+      | { kind: "leave"; leaveStart: string; leaveEnd: string; leaveReason?: string },
   ) {
     return request<{ player: Player }>(`/clubs/${clubId}/me/status`, { method: "POST", token, body });
   },

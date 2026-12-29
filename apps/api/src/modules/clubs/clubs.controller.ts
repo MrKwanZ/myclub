@@ -114,4 +114,10 @@ export class ClubsController {
   getDashboard(@Param("clubId") clubId: string) {
     return this.clubsService.getDashboard(clubId);
   }
+
+  @Get(":clubId/stats")
+  @UseGuards(ClubMemberGuard, ClubManagerGuard)
+  getStats(@Param("clubId") clubId: string) {
+    return this.clubsService.getStats(clubId);
+  }
 }

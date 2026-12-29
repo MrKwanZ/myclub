@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-export type CreateAction = "announcement" | "player" | "event" | "transaction" | "equipment";
+export type CreateAction = "announcement" | "player" | "event" | "transaction" | "equipment" | "injury" | "leave";
 
 type CreateActionsValue = {
   generation: number;

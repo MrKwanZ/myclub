@@ -76,42 +76,7 @@ export function PlayerEvent({
   );
 
   if (isMatchOrFriendly && lockWithin12Hours) {
-    return (
-      <Card className="event-card">
-        <Card.Header>
-          <div className="play-match-top">
-            <div className="play-match-head">
-              <div className="play-match-title-row">
-                <Card.Title>
-                  <strong>{event.name || formatEventCardDate(event.date)}</strong>
-                </Card.Title>
-                <Chip className={eventChipClass(event.type)} color={eventChipColor(event.type)} size="sm" variant="soft">
-                  {eventTypeLabel(event.type)}
-                </Chip>
-              </div>
-              {event.location ? <Card.Description>{event.location}</Card.Description> : null}
-            </div>
-            <div className="play-match-rsvp">{rsvpDropdown}</div>
-          </div>
-        </Card.Header>
-        <Card.Content>
-          <div className="play-match-versus">
-            <span className="play-match-team">{clubName}</span>
-            <div className="play-match-when">
-              <span className="muted">{formatLongDate(event.date)}</span>
-              <span className="play-match-time">{event.startTime}</span>
-            </div>
-            <span className="play-match-team">{event.opponent || "Opponent"}</span>
-          </div>
-          {event.notes ? <p className="muted">{event.notes}</p> : null}
-          {showLineup ? (
-            <div className="play-match-footer">
-              <ShowLineupButton event={event} />
-            </div>
-          ) : null}
-        </Card.Content>
-      </Card>
-    );
+    return <MatchCard event={event} clubName={clubName} rsvp={rsvpDropdown} showLineup={showLineup} />;
   }
 
   return (
@@ -145,6 +110,55 @@ export function PlayerEvent({
           </div>
           {showLineup ? <ShowLineupButton event={event} /> : null}
         </div>
+      </Card.Content>
+    </Card>
+  );
+}
+
+export function MatchCard({
+  event,
+  clubName,
+  rsvp,
+  showLineup = false,
+}: {
+  event: ClubEvent;
+  clubName: string;
+  rsvp?: React.ReactNode;
+  showLineup?: boolean;
+}) {
+  return (
+    <Card className="event-card">
+      <Card.Header>
+        <div className="play-match-top">
+          <div className="play-match-head">
+            <div className="play-match-title-row">
+              <Card.Title>
+                <strong>{event.name || formatEventCardDate(event.date)}</strong>
+              </Card.Title>
+              <Chip className={eventChipClass(event.type)} color={eventChipColor(event.type)} size="sm" variant="soft">
+                {eventTypeLabel(event.type)}
+              </Chip>
+            </div>
+            {event.location ? <Card.Description>{event.location}</Card.Description> : null}
+          </div>
+          {rsvp ? <div className="play-match-rsvp">{rsvp}</div> : null}
+        </div>
+      </Card.Header>
+      <Card.Content>
+        <div className="play-match-versus">
+          <span className="play-match-team">{clubName}</span>
+          <div className="play-match-when">
+            <span className="muted">{formatLongDate(event.date)}</span>
+            <span className="play-match-time">{event.startTime}</span>
+          </div>
+          <span className="play-match-team">{event.opponent || "Opponent"}</span>
+        </div>
+        {event.notes ? <p className="muted">{event.notes}</p> : null}
+        {showLineup ? (
+          <div className="play-match-footer">
+            <ShowLineupButton event={event} />
+          </div>
+        ) : null}
       </Card.Content>
     </Card>
   );

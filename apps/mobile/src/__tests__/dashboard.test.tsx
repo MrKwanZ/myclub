@@ -134,6 +134,7 @@ describe("ManagerDashboardScreen", () => {
     expect(screen.getByText("Dec")).toBeTruthy();
     expect(screen.queryByText("Dec 2026")).toBeNull();
     expect(screen.queryByLabelText("Announce")).toBeNull();
+    expect(screen.queryByText("Eastside FC")).toBeNull();
     expect(screen.queryByText("82%")).toBeNull();
     expect(screen.queryByText("Publish Announcement")).toBeNull();
   });

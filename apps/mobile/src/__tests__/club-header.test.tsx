@@ -28,7 +28,7 @@ function countHorizontalPadding(node: unknown, padding: number): number {
   if (!node || typeof node !== "object") return 0;
   if (Array.isArray(node)) return node.reduce((sum, child) => sum + countHorizontalPadding(child, padding), 0);
   const record = node as { props?: { style?: unknown }; children?: unknown };
-  const style = StyleSheet.flatten(record.props?.style);
+  const style = StyleSheet.flatten(record.props?.style as never);
   const own = style?.paddingHorizontal === padding ? 1 : 0;
   return own + countHorizontalPadding(record.children, padding);
 }

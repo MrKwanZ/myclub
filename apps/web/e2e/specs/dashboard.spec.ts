@@ -18,7 +18,7 @@ test.describe("Manager Dashboard", () => {
     await api.createEvent(login.token, clubId!, {
       type: "match",
       name: title,
-      date: offsetDaysISO(6),
+      date: offsetDaysISO(1),
       startTime: "16:00",
       location: "North Pitch",
       opponent,
@@ -27,13 +27,14 @@ test.describe("Manager Dashboard", () => {
     await page.goto("/dashboard");
     const shell = new ShellPage(page);
     await shell.expectGreeting(/Good (morning|afternoon|evening), Alex Manager/);
+    await expect(page.getByRole("heading", { name: "Finance" })).toBeVisible();
 
     // Tabs are replaced by 3 h2 sections in order
     await expect(page.getByRole("tab")).toHaveCount(0);
     const sectionHeadings = await page.locator("section.dash-section h2").allTextContents();
     expect(sectionHeadings).toEqual(["Finance", "Fixtures & Results", "Players"]);
 
-    // Finance section: 3 cards, monthly balance bar chart, and 12-month income/expense line chart
+    // Finance summaries and aligned charts
     await expect(page.locator(".dash-figure", { hasText: "$380" })).toBeVisible();
     await expect(page.locator(".dash-figure", { hasText: "$500" })).toBeVisible();
     await expect(page.locator(".dash-figure", { hasText: "$120" })).toBeVisible();
@@ -43,36 +44,37 @@ test.describe("Manager Dashboard", () => {
     await expect(trend.getByRole("list", { name: "Income and expense legend" })).toBeVisible();
     await expect(trend.getByText("Income")).toBeVisible();
     await expect(trend.getByText("Expense")).toBeVisible();
-    await expect(trend.locator(".recharts-line-curve")).toHaveCount(2);
-    const strokes = await trend.locator(".recharts-line-curve").evaluateAll((paths) =>
-      paths.map((path) => path.getAttribute("stroke")),
-    );
-    expect(strokes).toEqual(["#1aae39", "#793400"]);
+    const balance = page.getByTestId("monthly-balance-chart");
+    await expect(balance.locator(".recharts-line-dot").first()).toBeVisible();
+    await expect(trend.locator(".recharts-bar-rectangles")).toHaveCount(2);
+    await expect(trend.locator(".recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value")).toHaveCount(6);
+    for (const chart of [balance, trend]) {
+      await expect(chart.locator(".recharts-cartesian-grid")).toBeVisible();
+      for (const tick of await chart.locator(".recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value").all()) {
+        await expect(tick).toHaveText(/^[A-Z][a-z]{2}$/);
+      }
+      const plot = (await chart.locator(".dash-finance-plot").boundingBox())!;
+      const legend = (await chart.getByRole("list").boundingBox())!;
+      expect(legend.y).toBeGreaterThanOrEqual(plot.y + plot.height - 1);
+      for (const tick of await chart.locator(".recharts-cartesian-axis-tick-value").all()) {
+        const box = (await tick.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(plot.x - 1);
+        expect(box.x + box.width).toBeLessThanOrEqual(plot.x + plot.width + 1);
+      }
+    }
+    const sizes = await page.locator(".dash-finance-split > .card").evaluateAll(cards =>
+      cards.map(card => [card.clientWidth, card.clientHeight]));
+    expect(sizes).toHaveLength(2);
+    expect(sizes[0]).toEqual(sizes[1]);
     await expect(page.getByRole("grid", { name: "Recent transactions" })).toHaveCount(0);
 
-    // Fixtures & Results section: incoming game shows opponent instead of venue, past results shows 1, Year Results doughnut chart
-    await expect(page.getByText("下一場賽事")).toBeVisible();
-    const incoming = page.locator(".dash-list li").filter({ hasText: `vs ${opponent}` });
-    await expect(incoming).toBeVisible();
-    await expect(page.getByText("North Pitch")).toHaveCount(0);
-
-    const pastCard = page.locator("section").filter({ hasText: "Fixtures & Results" }).locator(".dash-list").nth(1);
-    await expect(pastCard.locator("li")).toHaveCount(1);
-    const past = pastCard.locator("li").filter({ hasText: "League Opener" });
-    await expect(past.locator(".score-win")).toHaveText("3–1");
-    await expect(past.getByText(/\bwin\b|\bloss\b|\bdraw\b/i)).toHaveCount(0);
-    await expect(page.getByText("City Rovers")).toBeVisible();
-    const yearResults = page.getByTestId("year-results-chart");
-    await expect(yearResults).toBeVisible();
-    await expect(yearResults.locator(".recharts-pie-sector path").first()).toBeVisible();
-    await expect(yearResults.getByRole("list", { name: "Yearly result legend" })).toBeVisible();
-    await expect(yearResults.getByText("Wins")).toBeVisible();
-    await expect(yearResults.getByText("Draws")).toBeVisible();
-    await expect(yearResults.getByText("Losses")).toBeVisible();
-    const pieBox = await yearResults.locator(".year-result-pie").boundingBox();
-    expect(pieBox?.height ?? 0).toBeGreaterThan(100);
-    await yearResults.locator(".recharts-pie-sector path").first().hover();
-    await expect(page.locator(".year-result-tooltip")).toContainText(/win game/);
+    await expect(page.getByTestId("manager-next-match")).toContainText("North Pitch");
+    await expect(page.getByTestId("manager-next-match").locator(".play-match-versus")).toBeVisible();
+    const past = page.getByTestId("manager-past-results").locator(".play-past-item");
+    await expect(past.first()).toBeVisible();
+    expect(await past.count()).toBeLessThanOrEqual(5);
+    await expect(page.getByText("Yearly Result")).toHaveCount(0);
+    await expect(page.getByTestId("year-results-chart")).toHaveCount(0);
 
     // Players section: player count chip next to heading, top scorer/assist/injury cards, and players table
     await expect(page.getByTestId("player-count-chip")).toBeVisible();
@@ -82,5 +84,29 @@ test.describe("Manager Dashboard", () => {
     const playersTable = page.getByRole("grid", { name: "Players" });
     await expect(playersTable).toBeVisible();
     await expect(playersTable.getByText(SEED.player.name)).toBeVisible();
+    expect(await page.getByTestId("dashboard-player-row").count()).toBeLessThanOrEqual(10);
+  });
+
+  test("requests ten players per scroll and stops at the final page", async ({ page }) => {
+    const offsets: number[] = [];
+    await page.route("**/dashboard/players?*", async route => {
+      const params = new URL(route.request().url()).searchParams;
+      expect(params.get("limit")).toBe("10");
+      const offset = Number(params.get("offset"));
+      offsets.push(offset);
+      const players = Array.from({ length: offset === 20 ? 3 : 10 }, (_, i) => ({
+        id: String(offset + i), name: `Player ${offset + i}`, status: "active",
+      }));
+      await route.fulfill({ json: { players, hasMore: offset < 20 } });
+    });
+    await page.goto("/dashboard");
+    const scroll = page.getByTestId("dashboard-players-scroll");
+    const rows = page.getByTestId("dashboard-player-row");
+    await expect(rows).toHaveCount(10);
+    for (const count of [20, 23, 23]) {
+      await scroll.evaluate(el => el.scrollTop = el.scrollHeight);
+      await expect(rows).toHaveCount(count);
+    }
+    expect(offsets).toEqual([0, 10, 20]);
   });
 });

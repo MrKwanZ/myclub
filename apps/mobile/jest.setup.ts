@@ -315,6 +315,7 @@ jest.mock("heroui-native", () => {
 
   return {
     HeroUINativeProvider: ({ children }: { children: unknown }) => children,
+    useToast: jest.fn(() => ({ toast: { show: jest.fn() } })),
     BottomSheet,
     Button,
     Card,

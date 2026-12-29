@@ -22,7 +22,7 @@ import { clubDto, publicUser } from "../../common/mappers/dto.mappers";
 import { imageUploadToDataUrl } from "../../common/uploads/image-upload";
 import { utcDate } from "../../dates";
 import { PrismaService } from "../../prisma/prisma.service";
-import { dashboardFor, dropFutureUnanswered, normalizeEvent } from "../../rules";
+import { dashboardFor, dropFutureUnanswered, normalizeEvent, statsFor } from "../../rules";
 import { findRosterImportPlan } from "./roster-import";
 
 export type ClubPatchBody = z.infer<typeof clubPatchSchema>;
@@ -88,6 +88,10 @@ export class ClubsService {
 
   async getDashboard(clubId: string) {
     return dashboardFor(clubId, this.prisma);
+  }
+
+  async getStats(clubId: string) {
+    return statsFor(clubId, this.prisma);
   }
 
   async createAnnouncement(clubId: string, authorId: string, body: AnnouncementWriteBody) {

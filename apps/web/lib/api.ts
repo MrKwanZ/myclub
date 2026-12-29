@@ -6,9 +6,11 @@ import type {
   AuthUser,
   Club,
   ClubEvent,
+  ClubStats,
   ClubImport,
   ClubImportResult,
   ClubWrite,
+  ColumnSort,
   Dashboard,
   EventWrite,
   LineupWrite,
@@ -28,6 +30,8 @@ import type {
 
 const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
+export type DashboardPlayer = Pick<Player, "id" | "name" | "position" | "shirtNumber" | "status" | "recentAttendance">;
+
 export class ApiError extends Error {
   status: number;
 
@@ -37,10 +41,11 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, opts: { method?: string; token?: string | null; body?: unknown } = {}) {
+async function request<T>(path: string, opts: { method?: string; token?: string | null; body?: unknown; signal?: AbortSignal } = {}) {
   let response: Response;
   try {
     response = await fetch(`${base}${path}`, {
+      signal: opts.signal,
       method: opts.method ?? (opts.body === undefined ? "GET" : "POST"),
       headers: {
         ...(opts.body === undefined ? {} : { "Content-Type": "application/json" }),
@@ -156,6 +161,15 @@ export const api = {
   dashboard(token: string, clubId: string) {
     return request<Dashboard>(`/clubs/${clubId}/dashboard`, { token });
   },
+  stats(token: string, clubId: string) {
+    return request<ClubStats>(`/clubs/${clubId}/stats`, { token });
+  },
+  dashboardPlayers(token: string, clubId: string, offset: number, sort: ColumnSort, signal: AbortSignal) {
+    const query = new URLSearchParams({ offset: String(offset), limit: "10", ...sort });
+    return request<{ players: DashboardPlayer[]; hasMore: boolean }>(
+      `/clubs/${clubId}/dashboard/players?${query}`, { token, signal },
+    );
+  },
   players(token: string, clubId: string) {
     return request<{ players: Player[] }>(`/clubs/${clubId}/players`, { token });
   },
@@ -225,7 +239,7 @@ export const api = {
     clubId: string,
     body:
       | { kind: "injury"; injuryArea: string; expectedReturnDate: string; remarks?: string }
-      | { kind: "leave"; leaveStart: string; leaveEnd: string },
+      | { kind: "leave"; leaveStart: string; leaveEnd: string; leaveReason?: string },
   ) {
     return request<{ player: Player }>(`/clubs/${clubId}/me/status`, { method: "POST", token, body });
   },
