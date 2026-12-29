@@ -13,6 +13,7 @@ import {
   rosterImportRows,
   type CsvImportKind,
   type EventWrite,
+  type InventoryWrite,
   type ParsedClubCsv,
   type RosterImportMatch,
   type TransactionWrite,
@@ -20,7 +21,7 @@ import {
 import { ChevronDown, FileUp, Plus, type LucideIcon } from "lucide-react";
 import { useRef, useState, type ChangeEvent } from "react";
 
-const importTitles = { roster: "Roster", events: "Event", finance: "Finance" } as const;
+const importTitles = { roster: "Roster", events: "Event", finance: "Finance", inventory: "Inventory" } as const;
 
 export function ImportCreateAction({
   kind,
@@ -74,7 +75,9 @@ export function ImportCreateAction({
         ? { players: rosterImportRows(parsed), confirmedPlayerIds: matches.map(({ id }) => id) }
         : kind === "finance"
           ? { transactions: parsedImportValues<TransactionWrite>(parsed) }
-          : { events: parsedImportValues<EventWrite>(parsed) };
+          : kind === "inventory"
+            ? { inventory: parsedImportValues<InventoryWrite>(parsed) }
+            : { events: parsedImportValues<EventWrite>(parsed) };
     setPending(true);
     try {
       const result = await api.importClubData(token, clubId, body);

@@ -19,7 +19,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ApiError, api } from "../api";
 import { useCreateActions } from "../createActions";
+import { TablePager } from "../components/TablePager";
 import { DataTable } from "../heroui-adapt";
+import { useTablePage } from "../useTablePage";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
 import { Banner, Button, ConfirmDialog, Field, ModalSheet, Pill, SearchSortBar, SkeletonBlock } from "../ui";
@@ -145,6 +147,7 @@ export function RosterListScreen({ onSelectPlayer }: { onSelectPlayer?: (playerI
     [players],
   );
   const rows = useMemo(() => queryRosterRows(rosterPlayers, filters, sort), [rosterPlayers, filters, sort]);
+  const page = useTablePage(rows);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvasSoft }}>
@@ -205,7 +208,7 @@ export function RosterListScreen({ onSelectPlayer }: { onSelectPlayer?: (playerI
               { key: "status", label: "Status", width: 110 },
               { key: "attendance", label: "Attendance", width: 140 },
             ]}
-            rows={rows.map((player) => ({
+            rows={page.rows.map((player) => ({
               key: player.id,
               onPress: onSelectPlayer ? () => onSelectPlayer(player.id) : undefined,
               cells: [
@@ -224,6 +227,17 @@ export function RosterListScreen({ onSelectPlayer }: { onSelectPlayer?: (playerI
                 ),
               ],
             }))}
+          />
+        )}
+        {loading && players.length === 0 ? null : (
+          <TablePager
+            page={page.page}
+            totalPages={page.totalPages}
+            start={page.start}
+            end={page.end}
+            total={page.total}
+            noun="players"
+            onPageChange={page.setPage}
           />
         )}
       </ScrollView>

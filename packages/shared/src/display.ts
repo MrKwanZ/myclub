@@ -78,9 +78,28 @@ export interface MonthlyBalancePoint {
   balance: number;
 }
 
-/** Monthly bars: each month carries the previous balance and adds income minus expense. */
+function monthKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function nextMonthKey(month: string) {
+  const [year, monthNum] = month.split("-").map(Number);
+  return monthKey(new Date(year, monthNum, 1));
+}
+
+function monthlyBalancePoint(month: string, balance: number): MonthlyBalancePoint {
+  const [year, monthNum] = month.split("-").map(Number);
+  const label = new Date(year, monthNum - 1, 1).toLocaleDateString("en-US", {
+    month: "short",
+    year: "numeric",
+  });
+  return { month, label, balance };
+}
+
+/** Monthly bars: each month carries the previous balance and adds income minus expense, through the current month. */
 export function monthlyBalances(
   transactions: { date: string; type: "income" | "expense"; amount: string }[],
+  now = new Date(),
 ): MonthlyBalancePoint[] {
   const netByMonth = new Map<string, number>();
   for (const tx of transactions) {
@@ -92,18 +111,21 @@ export function monthlyBalances(
     const delta = tx.type === "income" ? cents : -cents;
     netByMonth.set(month, (netByMonth.get(month) ?? 0) + delta);
   }
+  if (netByMonth.size === 0) return [];
+
+  const recorded = Array.from(netByMonth.keys()).sort((a, b) => a.localeCompare(b));
+  const first = recorded[0];
+  const lastRecorded = recorded[recorded.length - 1];
+  const current = monthKey(now);
+  const last = current > lastRecorded ? current : lastRecorded;
+
+  const points: MonthlyBalancePoint[] = [];
   let carriedCents = 0;
-  return Array.from(netByMonth.keys())
-    .sort((a, b) => a.localeCompare(b))
-    .map((month) => {
-      carriedCents += netByMonth.get(month) ?? 0;
-      const [year, monthNum] = month.split("-").map(Number);
-      const label = new Date(year, monthNum - 1, 1).toLocaleDateString("en-US", {
-        month: "short",
-        year: "numeric",
-      });
-      return { month, label, balance: carriedCents / 100 };
-    });
+  for (let month = first; month <= last; month = nextMonthKey(month)) {
+    carriedCents += netByMonth.get(month) ?? 0;
+    points.push(monthlyBalancePoint(month, carriedCents / 100));
+  }
+  return points;
 }
 
 export interface Last12MonthFlowPoint {

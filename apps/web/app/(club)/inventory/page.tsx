@@ -2,7 +2,7 @@
 
 import { ChoiceMenu } from "@/components/ChoiceMenu";
 import { ResponsiveModalContainer } from "@/components/ResponsiveModal";
-import { CreateAction } from "@/components/CreateAction";
+import { ImportCreateAction } from "@/components/ImportCreateAction";
 import { NotificationCentre } from "@/components/NotificationCentre";
 import { TableSkeleton } from "@/components/PageSkeletons";
 import {
@@ -22,7 +22,8 @@ import {
   notifyZod,
 } from "@/lib/notify";
 import { useSession } from "@/lib/session";
-import { usePagedRows } from "@/lib/usePagedRows";
+import { TablePagination } from "@/components/TablePagination";
+import { useTablePage } from "@/lib/useTablePage";
 import {
   inventoryTypes,
   inventoryWriteSchema,
@@ -44,7 +45,6 @@ import {
   Label,
   Modal,
   NumberField,
-  Spinner,
   Table,
   TextArea,
   TextField,
@@ -116,9 +116,10 @@ export default function InventoryPage() {
   const [deleting, setDeleting] = useState<InventoryItem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [ready, setReady] = useState(false);
   const quantityDraft = useRef(form.quantity);
   const ordered = useMemo(() => queryInventoryRows(rows, filters, sort), [rows, filters, sort]);
-  const page = usePagedRows(ordered, 10);
+  const page = useTablePage(ordered);
   const filtering = inventoryFiltersActive(filters);
 
   const load = useCallback(async () => {
@@ -130,9 +131,13 @@ export default function InventoryPage() {
   useEffect(() => {
     if (session.status !== "in" || !managesClub(session.role)) return;
     let cancelled = false;
-    load().catch((err: unknown) => {
-      if (!cancelled) setError(err instanceof Error ? err.message : "Could not load inventory.");
-    });
+    load()
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load inventory.");
+      })
+      .finally(() => {
+        if (!cancelled) setReady(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -279,11 +284,12 @@ export default function InventoryPage() {
         </div>
         <div className="page-actions">
           <NotificationCentre />
-          <CreateAction
+          <ImportCreateAction
+            kind="inventory"
             icon={Package}
             label="New Equipment"
-            tooltip="New Equipment"
-            onPress={openCreate}
+            onCreate={openCreate}
+            onImported={load}
           />
         </div>
       </div>
@@ -295,7 +301,7 @@ export default function InventoryPage() {
       >
         <InventoryFilterButton filters={filters} rows={rows} onChange={setFilters} />
       </TableToolbar>
-      {!filtering && page.loading && page.rows.length === 0 ? (
+      {!filtering && !ready ? (
         <TableSkeleton columns={5} rows={6} label="Loading inventory" />
       ) : (
         <Table>
@@ -377,16 +383,18 @@ export default function InventoryPage() {
                     </Table.Row>
                   ))
                 )}
-                {page.hasMore ? (
-                  <Table.LoadMore isLoading={page.loading} onLoadMore={page.loadMore}>
-                    <Table.LoadMoreContent>
-                      <Spinner size="sm" />
-                    </Table.LoadMoreContent>
-                  </Table.LoadMore>
-                ) : null}
               </Table.Body>
             </Table.Content>
           </Table.ScrollContainer>
+          <TablePagination
+            page={page.page}
+            totalPages={page.totalPages}
+            start={page.start}
+            end={page.end}
+            total={page.total}
+            noun="items"
+            onPageChange={page.setPage}
+          />
         </Table>
       )}
       <Modal.Backdrop

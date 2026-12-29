@@ -29,7 +29,7 @@ type FieldErrors = Partial<
   Record<"name" | "email" | "password" | "clubName" | "description" | "goals" | "rosterCsv" | "financeCsv" | "eventsCsv", string>
 >;
 
-const csvCopy: Record<CsvImportKind, { label: string; missing: string }> = {
+const csvCopy: Record<Exclude<CsvImportKind, "inventory">, { label: string; missing: string }> = {
   roster: { label: "I have a club roster", missing: "Upload a roster CSV." },
   finance: { label: "I have a club financial table", missing: "Upload a financial table CSV." },
   events: { label: "I have a club event schedule", missing: "Upload an event schedule CSV." },
@@ -146,7 +146,7 @@ export function RegisterScreen({
     }
   }
 
-  async function onPickCsv(kind: CsvImportKind) {
+  async function onPickCsv(kind: Exclude<CsvImportKind, "inventory">) {
     setError(null);
     try {
       const picked = await pickCsvText();

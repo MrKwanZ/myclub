@@ -1,17 +1,14 @@
-import { initialInventoryCount, loadMoreInventory, shouldLoadMoreInventory } from "../screens/inventoryPaging";
+import { tablePageSlice, tablePageSummary } from "@myclub/shared";
 
-describe("inventory paging", () => {
-  it("starts with the first 10 rows and then the next 10", () => {
-    expect(initialInventoryCount(15)).toBe(10);
-    expect(initialInventoryCount(4)).toBe(4);
-    expect(loadMoreInventory(10, 15)).toBe(15);
-    expect(loadMoreInventory(15, 15)).toBe(15);
-    expect(loadMoreInventory(10, 24)).toBe(20);
-  });
+describe("inventory table paging", () => {
+  const items = Array.from({ length: 15 }, (_, index) => `Item ${index + 1}`);
 
-  it("loads more only when the scroll position reaches the bottom", () => {
-    expect(shouldLoadMoreInventory(360, 400, 800)).toBe(true);
-    expect(shouldLoadMoreInventory(0, 400, 800)).toBe(false);
-    expect(shouldLoadMoreInventory(0, 0, 800)).toBe(false);
+  it("shows ten items per page with a start-to-end summary", () => {
+    const first = tablePageSlice(items, 1);
+    expect(first.rows).toHaveLength(10);
+    expect(tablePageSummary(first.start, first.end, first.total, "items")).toBe("1 to 10 of 15 items");
+    const second = tablePageSlice(items, 2);
+    expect(second.rows).toEqual(["Item 11", "Item 12", "Item 13", "Item 14", "Item 15"]);
+    expect(tablePageSummary(second.start, second.end, second.total, "items")).toBe("11 to 15 of 15 items");
   });
 });

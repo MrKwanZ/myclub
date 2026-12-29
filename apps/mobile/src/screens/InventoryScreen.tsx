@@ -9,16 +9,18 @@ import {
   type InventoryType,
 } from "@myclub/shared";
 import { Label, SearchField, Slider, TagGroup } from "heroui-native";
-import { Edit2, SlidersHorizontal, Trash2 } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Edit2, SlidersHorizontal, Trash2, Upload } from "lucide-react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ApiError, api } from "../api";
 import { useCreateActions } from "../createActions";
+import { CsvImportModal } from "../components/CsvImportModal";
+import { TablePager } from "../components/TablePager";
 import { DataTable, NumberField } from "../heroui-adapt";
+import { useTablePage } from "../useTablePage";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
 import { Banner, Button, ConfirmDialog, EmptyState, Field, ModalSheet, OptionChips, Pill } from "../ui";
-import { initialInventoryCount, loadMoreInventory, shouldLoadMoreInventory } from "./inventoryPaging";
 
 const SORT_COLUMNS = [
   { id: "item", label: "Item" },
@@ -62,11 +64,9 @@ export function InventoryScreen() {
   const [draft, setDraft] = useState<InventoryFilters>(emptyFilters);
   const [draftSort, setDraftSort] = useState<ColumnSort | null>(null);
 
-  const [visibleCount, setVisibleCount] = useState(0);
-  const [pageLoading, setPageLoading] = useState(true);
-  const pageToken = useRef(0);
-  const paging = useRef(false);
+  const [loaded, setLoaded] = useState(false);
 
+  const [csvOpen, setCsvOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<InventoryItem | null>(null);
   const [deleting, setDeleting] = useState<InventoryItem | null>(null);
@@ -86,49 +86,23 @@ export function InventoryScreen() {
 
   useEffect(() => {
     setError(null);
-    load().catch((err) => setError(err instanceof Error ? err.message : "Could not load inventory."));
+    load()
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not load inventory."))
+      .finally(() => setLoaded(true));
   }, [load, revision]);
 
   const ordered = useMemo(() => queryInventoryRows(items, filters, sort), [items, filters, sort]);
+  const page = useTablePage(ordered);
 
   const quantityCeiling = useMemo(
     () => sliderCeiling(items.map((row) => row.quantity), 1, 10),
     [items],
   );
 
-  useEffect(() => {
-    const token = ++pageToken.current;
-    paging.current = false;
-    setPageLoading(true);
-    setVisibleCount(0);
-    const timer = setTimeout(() => {
-      if (pageToken.current !== token) return;
-      setVisibleCount(initialInventoryCount(ordered.length));
-      setPageLoading(false);
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [ordered]);
-
   function openFilters() {
     setDraft({ ...filters });
     setDraftSort(sort);
     setFilterOpen(true);
-  }
-
-  function onScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
-    if (paging.current || pageLoading || visibleCount >= ordered.length) return;
-    if (!shouldLoadMoreInventory(contentOffset.y, layoutMeasurement.height, contentSize.height)) return;
-    const token = pageToken.current;
-    const total = ordered.length;
-    paging.current = true;
-    setPageLoading(true);
-    setTimeout(() => {
-      if (pageToken.current !== token) return;
-      setVisibleCount((current) => loadMoreInventory(current, total));
-      setPageLoading(false);
-      paging.current = false;
-    }, 250);
   }
 
   function openEdit(row: InventoryItem) {
@@ -185,15 +159,11 @@ export function InventoryScreen() {
     }
   }
 
-  const visibleRows = ordered.slice(0, visibleCount);
-
   return (
     <ScrollView
       testID="inventory-scroll"
       style={{ flex: 1, backgroundColor: colors.canvasSoft }}
       contentContainerStyle={styles.content}
-      scrollEventThrottle={16}
-      onScroll={onScroll}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -206,13 +176,22 @@ export function InventoryScreen() {
     >
       <View style={styles.spread}>
         <Text style={[styles.title, { color: colors.ink }]}>Inventory</Text>
-        <Button
-          label="Filter"
-          kind="utility"
-          compact
-          icon={<SlidersHorizontal size={16} color={colors.ink} />}
-          onPress={openFilters}
-        />
+        <View style={styles.row}>
+          <Button
+            label="Import"
+            kind="utility"
+            compact
+            icon={<Upload size={14} color={colors.ink} />}
+            onPress={() => setCsvOpen(true)}
+          />
+          <Button
+            label="Filter"
+            kind="utility"
+            compact
+            icon={<SlidersHorizontal size={16} color={colors.ink} />}
+            onPress={openFilters}
+          />
+        </View>
       </View>
 
       {error ? <Banner text={error} /> : null}
@@ -228,11 +207,12 @@ export function InventoryScreen() {
         </SearchField.Group>
       </SearchField>
 
-      {pageLoading && visibleCount === 0 ? (
+      {!loaded ? (
         <Text style={{ color: colors.inkMuted, fontSize: 14 }}>Loading inventory</Text>
       ) : ordered.length === 0 ? (
         <EmptyState title="No equipment found" subtitle="Add balls, jerseys, cones, or medical kits." />
       ) : (
+        <>
         <DataTable
           label="Inventory"
           columns={[
@@ -242,7 +222,7 @@ export function InventoryScreen() {
             { key: "notes", label: "Notes", width: 180 },
             { key: "actions", label: "Actions", width: 96 },
           ]}
-          rows={visibleRows.map((row) => ({
+          rows={page.rows.map((row) => ({
             key: row.id,
             cells: [
               row.item,
@@ -268,6 +248,16 @@ export function InventoryScreen() {
             ],
           }))}
         />
+        <TablePager
+          page={page.page}
+          totalPages={page.totalPages}
+          start={page.start}
+          end={page.end}
+          total={page.total}
+          noun="items"
+          onPageChange={page.setPage}
+        />
+        </>
       )}
 
       <ModalSheet
@@ -408,6 +398,13 @@ export function InventoryScreen() {
         pending={pending}
         onCancel={() => setDeleting(null)}
         onConfirm={() => void onConfirmDelete()}
+      />
+
+      <CsvImportModal
+        visible={csvOpen}
+        kind="inventory"
+        onClose={() => setCsvOpen(false)}
+        onImported={() => void load()}
       />
     </ScrollView>
   );

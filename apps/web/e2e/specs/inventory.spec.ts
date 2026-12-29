@@ -28,7 +28,7 @@ test.describe("Manager Inventory", () => {
     await shell.openMenu();
     const navLink = page.getByRole("navigation", { name: "Club" }).getByRole("button", { name: "Inventory" });
     await expect(navLink).toBeVisible();
-    await expect(navLink.locator("svg.g-icon")).toBeVisible();
+    await expect(navLink.locator("svg")).toBeVisible();
     await navLink.click();
 
     await expect(page).toHaveURL(/\/inventory$/);
@@ -53,6 +53,7 @@ test.describe("Manager Inventory", () => {
 
     // Open New Equipment modal and verify form fields and dropdown options
     await newBtn.click();
+    await page.getByRole("menuitem", { name: "New Equipment", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("heading", { name: "New Equipment" })).toBeVisible();
     await dialog.getByLabel("Item").fill("Match Balls");

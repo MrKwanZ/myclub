@@ -2,6 +2,7 @@ import { test, expect } from "../fixtures/test";
 import { ShellPage } from "../pages/ShellPage";
 import { offsetDaysISO } from "../fixtures/api";
 import { SEED } from "../fixtures/seed";
+import { CLUB_KEY, TOKEN_KEY } from "../../lib/storage";
 
 test.describe("Manager Dashboard", () => {
   test.use({ storageState: "e2e/.auth/manager.json" });
@@ -46,6 +47,8 @@ test.describe("Manager Dashboard", () => {
     await expect(trend.getByText("Expense")).toBeVisible();
     const balance = page.getByTestId("monthly-balance-chart");
     await expect(balance.locator(".recharts-line-dot").first()).toBeVisible();
+    const currentMonth = new Date().toLocaleDateString("en-US", { month: "short" });
+    await expect(balance.locator(".recharts-xAxis-tick-labels").getByText(currentMonth, { exact: true })).toBeVisible();
     await expect(trend.locator(".recharts-bar-rectangles")).toHaveCount(2);
     await expect(trend.locator(".recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value")).toHaveCount(6);
     for (const chart of [balance, trend]) {
@@ -73,6 +76,10 @@ test.describe("Manager Dashboard", () => {
     const past = page.getByTestId("manager-past-results").locator(".play-past-item");
     await expect(past.first()).toBeVisible();
     expect(await past.count()).toBeLessThanOrEqual(5);
+    await expect(page.getByTestId("manager-past-results")).not.toContainText("Home Ground");
+    const score = past.first().locator(".play-past-score");
+    await expect(score).toBeVisible();
+    await expect(score).toHaveCSS("white-space", "nowrap");
     await expect(page.getByText("Yearly Result")).toHaveCount(0);
     await expect(page.getByTestId("year-results-chart")).toHaveCount(0);
 
@@ -108,5 +115,31 @@ test.describe("Manager Dashboard", () => {
       await expect(rows).toHaveCount(count);
     }
     expect(offsets).toEqual([0, 10, 20]);
+  });
+
+  test("monthly balance chart includes the current month when it has no transactions", async ({ page, api }) => {
+    const mgr = await api.bootstrapManagerClub("balmonth");
+    const lastMonth = new Date();
+    lastMonth.setMonth(lastMonth.getMonth() - 1);
+    const date = `${lastMonth.getFullYear()}-${String(lastMonth.getMonth() + 1).padStart(2, "0")}-10`;
+    await api.createTransaction(mgr.token, mgr.clubId, {
+      type: "income",
+      amount: 250,
+      date,
+      item: "Last Month Dues",
+    });
+    await page.addInitScript(
+      ([tKey, cKey, tVal, cVal]) => {
+        localStorage.setItem(tKey, tVal);
+        localStorage.setItem(cKey, cVal);
+      },
+      [TOKEN_KEY, CLUB_KEY, mgr.token, mgr.clubId],
+    );
+    await page.goto("/dashboard");
+    const currentMonth = new Date().toLocaleDateString("en-US", { month: "short" });
+    const previousMonth = lastMonth.toLocaleDateString("en-US", { month: "short" });
+    const chart = page.getByTestId("monthly-balance-chart");
+    await expect(chart.locator(".recharts-xAxis-tick-labels").getByText(previousMonth, { exact: true })).toBeVisible();
+    await expect(chart.locator(".recharts-xAxis-tick-labels").getByText(currentMonth, { exact: true })).toBeVisible();
   });
 });

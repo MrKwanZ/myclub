@@ -104,14 +104,33 @@ describe("incoming event notice", () => {
 
 describe("monthly balances", () => {
   it("carries each month's balance into the next month", () => {
-    const result = monthlyBalances([
-      { date: "2026-01-10", type: "income", amount: "2000.00" },
-      { date: "2026-02-05", type: "income", amount: "1000.00" },
-      { date: "2026-02-20", type: "expense", amount: "500.00" },
-    ]);
+    const result = monthlyBalances(
+      [
+        { date: "2026-01-10", type: "income", amount: "2000.00" },
+        { date: "2026-02-05", type: "income", amount: "1000.00" },
+        { date: "2026-02-20", type: "expense", amount: "500.00" },
+      ],
+      new Date(2026, 1, 15),
+    );
     assert.deepEqual(result, [
       { month: "2026-01", label: "Jan 2026", balance: 2000 },
       { month: "2026-02", label: "Feb 2026", balance: 2500 },
+    ]);
+  });
+
+  it("includes months with no transactions through the current month", () => {
+    const result = monthlyBalances(
+      [
+        { date: "2026-01-10", type: "income", amount: "2000.00" },
+        { date: "2026-03-02", type: "expense", amount: "400.00" },
+      ],
+      new Date(2026, 3, 8),
+    );
+    assert.deepEqual(result, [
+      { month: "2026-01", label: "Jan 2026", balance: 2000 },
+      { month: "2026-02", label: "Feb 2026", balance: 2000 },
+      { month: "2026-03", label: "Mar 2026", balance: 1600 },
+      { month: "2026-04", label: "Apr 2026", balance: 1600 },
     ]);
   });
 

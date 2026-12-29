@@ -12,7 +12,8 @@ import {
 } from "@/components/TableControls";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import { usePagedRows } from "@/lib/usePagedRows";
+import { TablePagination } from "@/components/TablePagination";
+import { useTablePage } from "@/lib/useTablePage";
 import {
   canonicalPosition,
   effectivePlayerStatus,
@@ -24,7 +25,7 @@ import {
   type RosterFilters,
 } from "@myclub/shared";
 import { UserRoundPlus } from "lucide-react";
-import { Chip, Link, Spinner, Table } from "@heroui/react";
+import { Chip, Link, Table } from "@heroui/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 const emptyRosterFilters: RosterFilters = {
@@ -58,12 +59,13 @@ export default function RosterPage() {
   const [sort, setSort] = useState<ColumnSort>({ column: "shirtNumber", direction: "ascending" });
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
   const rosterPlayers = useMemo(
     () => players.map((player) => ({ ...player, status: effectivePlayerStatus(player) })),
     [players],
   );
   const ordered = useMemo(() => queryRosterRows(rosterPlayers, filters, sort), [rosterPlayers, filters, sort]);
-  const page = usePagedRows(ordered, 10);
+  const page = useTablePage(ordered);
   const filtering = rosterFiltersActive(filters);
 
   const load = useCallback(async () => {
@@ -75,9 +77,13 @@ export default function RosterPage() {
   useEffect(() => {
     if (session.status !== "in" || !managesClub(session.role)) return;
     let cancelled = false;
-    load().catch((err: unknown) => {
-      if (!cancelled) setError(err instanceof Error ? err.message : "Could not load the roster.");
-    });
+    load()
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load the roster.");
+      })
+      .finally(() => {
+        if (!cancelled) setReady(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -108,7 +114,7 @@ export default function RosterPage() {
       >
         <RosterFilterButton filters={filters} onChange={setFilters} />
       </TableToolbar>
-      {!filtering && page.loading && page.rows.length === 0 ? (
+      {!filtering && !ready ? (
         <TableSkeleton columns={5} rows={6} label="Loading players" />
       ) : (
         <Table>
@@ -169,16 +175,18 @@ export default function RosterPage() {
                     </Table.Row>
                   ))
                 )}
-                {page.hasMore ? (
-                  <Table.LoadMore isLoading={page.loading} onLoadMore={page.loadMore}>
-                    <Table.LoadMoreContent>
-                      <Spinner size="sm" />
-                    </Table.LoadMoreContent>
-                  </Table.LoadMore>
-                ) : null}
               </Table.Body>
             </Table.Content>
           </Table.ScrollContainer>
+          <TablePagination
+            page={page.page}
+            totalPages={page.totalPages}
+            start={page.start}
+            end={page.end}
+            total={page.total}
+            noun="players"
+            onPageChange={page.setPage}
+          />
         </Table>
       )}
       <PlayerFormModal

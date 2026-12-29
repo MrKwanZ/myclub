@@ -12,7 +12,6 @@ import {
   type AuthUser,
   type ClubImport,
   type ClubImportPlayer,
-  type CsvImportKind,
   type EventWrite,
   type ParsedClubCsv,
   type TransactionWrite,
@@ -271,7 +270,7 @@ export default function RegisterPage() {
     };
   }
 
-  async function readCsv(kind: CsvImportKind, file: File) {
+  async function readCsv(kind: PreviewStepId, file: File) {
     const copy = csvCopy[kind];
     if (!isCsvFile(file)) {
       setErrors((current) => ({ ...current, [copy.errorKey]: CSV_ERROR }));
@@ -888,7 +887,7 @@ function ImportPreview({ upload }: { upload: CsvUpload | null }) {
       ) : null}
       <Table>
         <Table.ScrollContainer>
-          <Table.Content aria-label={`${stepLabels[upload.parsed.kind]} import`}>
+          <Table.Content aria-label={`${csvCopy[upload.parsed.kind as PreviewStepId].summary} import`}>
             <Table.Header>
               {upload.parsed.columns.map((column, index) => (
                 <Table.Column key={column.key} isRowHeader={index === 0}>

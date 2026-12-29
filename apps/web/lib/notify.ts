@@ -114,14 +114,14 @@ export function notifyEquipmentAdded() {
   show("Equipment added", { variant: "success" });
 }
 
-export function notifyImported(kind: "Roster" | "Event" | "Finance") {
+export function notifyImported(kind: "Roster" | "Event" | "Finance" | "Inventory") {
   show(`${kind} data uploaded successfully.`, {
     variant: "success",
     timeout: 8000,
   });
 }
 
-export function notifyImportFailed(kind: "Roster" | "Event" | "Finance") {
+export function notifyImportFailed(kind: "Roster" | "Event" | "Finance" | "Inventory") {
   show(`Failed to upload ${kind} data, please try again later`, { variant: "danger" });
 }
 

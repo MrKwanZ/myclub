@@ -13,13 +13,15 @@ import {
 } from "@myclub/shared";
 import { Card as HeroCard, Label, SearchField, Slider, TagGroup } from "heroui-native";
 import { Edit2, SlidersHorizontal, Trash2, Upload } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ApiError, api } from "../api";
 import { useCreateActions } from "../createActions";
 import { DualBarChart } from "../components/Charts";
 import { CsvImportModal } from "../components/CsvImportModal";
+import { TablePager } from "../components/TablePager";
 import { DataTable, DatePickerField, DateRangeField, NumberField } from "../heroui-adapt";
+import { useTablePage } from "../useTablePage";
 import { useSession } from "../session";
 import { useTheme } from "../theme";
 import {
@@ -34,7 +36,6 @@ import {
   Pill,
   SegmentedControl,
 } from "../ui";
-import { initialTransactionCount, loadMoreTransactions, shouldLoadMoreTransactions } from "./financePaging";
 
 const SORT_COLUMNS = [
   { id: "date", label: "Date" },
@@ -77,10 +78,7 @@ export function FinanceScreen() {
   const [draft, setDraft] = useState<FinanceFilters>(emptyFilters);
   const [draftSort, setDraftSort] = useState<ColumnSort>(sort);
 
-  const [visibleCount, setVisibleCount] = useState(0);
-  const [pageLoading, setPageLoading] = useState(true);
-  const pageToken = useRef(0);
-  const paging = useRef(false);
+  const [loaded, setLoaded] = useState(false);
 
   const [csvOpen, setCsvOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -104,7 +102,9 @@ export function FinanceScreen() {
 
   useEffect(() => {
     setError(null);
-    load().catch((err) => setError(err instanceof Error ? err.message : "Could not load finances."));
+    load()
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not load finances."))
+      .finally(() => setLoaded(true));
   }, [load, revision]);
 
   const totals = useMemo(() => {
@@ -130,45 +130,17 @@ export function FinanceScreen() {
   );
 
   const ordered = useMemo(() => queryFinanceRows(transactions, filters, sort), [transactions, filters, sort]);
+  const page = useTablePage(ordered);
 
   const amountCeiling = useMemo(() => {
     const amounts = transactions.map((tx) => Number(tx.amount)).filter((value) => Number.isFinite(value));
     return sliderCeiling(amounts, 10, 10);
   }, [transactions]);
 
-  useEffect(() => {
-    const token = ++pageToken.current;
-    paging.current = false;
-    setPageLoading(true);
-    setVisibleCount(0);
-    const timer = setTimeout(() => {
-      if (pageToken.current !== token) return;
-      setVisibleCount(initialTransactionCount(ordered.length));
-      setPageLoading(false);
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [ordered]);
-
   function openFilters() {
     setDraft({ ...filters });
     setDraftSort(sort);
     setFilterOpen(true);
-  }
-
-  function onScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
-    if (paging.current || pageLoading || visibleCount >= ordered.length) return;
-    if (!shouldLoadMoreTransactions(contentOffset.y, layoutMeasurement.height, contentSize.height)) return;
-    const token = pageToken.current;
-    const total = ordered.length;
-    paging.current = true;
-    setPageLoading(true);
-    setTimeout(() => {
-      if (pageToken.current !== token) return;
-      setVisibleCount((current) => loadMoreTransactions(current, total));
-      setPageLoading(false);
-      paging.current = false;
-    }, 250);
   }
 
   function openEdit(tx: Transaction) {
@@ -227,15 +199,11 @@ export function FinanceScreen() {
     }
   }
 
-  const visibleRows = ordered.slice(0, visibleCount);
-
   return (
     <ScrollView
       testID="finance-scroll"
       style={{ flex: 1, backgroundColor: colors.canvasSoft }}
       contentContainerStyle={styles.content}
-      scrollEventThrottle={16}
-      onScroll={onScroll}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -317,11 +285,12 @@ export function FinanceScreen() {
         </SearchField.Group>
       </SearchField>
 
-      {pageLoading && visibleCount === 0 ? (
+      {!loaded ? (
         <Text style={{ color: colors.inkMuted, fontSize: 14 }}>Loading transactions</Text>
       ) : ordered.length === 0 ? (
         <EmptyState title="No transactions" subtitle="Record income or expenses to track your club balance." />
       ) : (
+        <>
         <DataTable
           label="Transactions"
           columns={[
@@ -332,7 +301,7 @@ export function FinanceScreen() {
             { key: "notes", label: "Notes", width: 160 },
             { key: "actions", label: "Actions", width: 96 },
           ]}
-          rows={visibleRows.map((tx) => ({
+          rows={page.rows.map((tx) => ({
             key: tx.id,
             cells: [
               tx.date,
@@ -359,6 +328,16 @@ export function FinanceScreen() {
             ],
           }))}
         />
+        <TablePager
+          page={page.page}
+          totalPages={page.totalPages}
+          start={page.start}
+          end={page.end}
+          total={page.total}
+          noun="transactions"
+          onPageChange={page.setPage}
+        />
+        </>
       )}
 
       <ModalSheet

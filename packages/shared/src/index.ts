@@ -12,6 +12,7 @@ export * from "./playerLeaveStatus";
 export * from "./labels";
 export * from "./lineup";
 export * from "./tableQuery";
+export * from "./tablePage";
 export {
   clubImportPlayerSchema,
   csvImportBlocked,
@@ -400,11 +401,17 @@ export const clubImportSchema = z
     players: z.array(rosterImportRowSchema).max(csvImportRowLimit, "Too many players.").optional(),
     transactions: z.array(transactionWriteSchema).max(csvImportRowLimit, "Too many transactions.").optional(),
     events: z.array(eventWriteSchema).max(csvImportRowLimit, "Too many events.").optional(),
+    inventory: z.array(inventoryWriteSchema).max(csvImportRowLimit, "Too many inventory items.").optional(),
     // Present on roster imports. An empty list asks for review; confirmed ids apply updates.
     confirmedPlayerIds: z.array(z.string().min(1).max(100)).max(csvImportRowLimit).optional(),
   })
   .refine(
-    (value) => (value.players?.length ?? 0) + (value.transactions?.length ?? 0) + (value.events?.length ?? 0) > 0,
+    (value) =>
+      (value.players?.length ?? 0) +
+        (value.transactions?.length ?? 0) +
+        (value.events?.length ?? 0) +
+        (value.inventory?.length ?? 0) >
+      0,
     "Nothing to import.",
   );
 
@@ -419,7 +426,7 @@ export type InventoryType = (typeof inventoryTypes)[number];
 export type ClubImport = z.infer<typeof clubImportSchema>;
 export type RosterImportMatch = { id: string; name: string; shirtNumber: number };
 export type ClubImportResult =
-  | { imported: { players: number; transactions: number; events: number } }
+  | { imported: { players: number; transactions: number; events: number; inventory: number } }
   | { duplicatePlayers: RosterImportMatch[] };
 export type PlayerStatus = (typeof playerStatuses)[number];
 export type EventType = (typeof eventTypes)[number];

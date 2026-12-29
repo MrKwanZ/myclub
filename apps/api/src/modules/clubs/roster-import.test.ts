@@ -189,7 +189,7 @@ describe("roster import shirt-number check", () => {
       ],
       confirmedPlayerIds: ["newest"],
     });
-    assert.deepEqual(result, { imported: { players: 2, transactions: 0, events: 0 } });
+    assert.deepEqual(result, { imported: { players: 2, transactions: 0, events: 0, inventory: 0 } });
     assert.equal(players.some((player) => player.id === "older"), false);
     const updated = players.find((player) => player.id === "newest");
     assert.equal(updated?.name, "Renamed Keeper");

@@ -33,6 +33,10 @@ const targets = [
     path: "/finance", label: "Create Transaction", title: "Finance", name: "Import Kit Fund",
     csv: () => `Date,Type,Item,Amount\n${offsetDaysISO(0)},income,Import Kit Fund,25.00\n`,
   },
+  {
+    path: "/inventory", label: "New Equipment", title: "Inventory", name: "Import Match Balls",
+    csv: () => "Item,Type,Quantity,Notes\nImport Match Balls,Ball,8,Size 5\n",
+  },
 ];
 
 test.describe("Page CSV import", () => {

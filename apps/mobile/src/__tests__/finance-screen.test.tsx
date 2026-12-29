@@ -15,7 +15,7 @@ jest.mock("../session", () => ({
   }),
 }));
 
-const transactions = Array.from({ length: 10 }, (_, index) => ({
+const transactions = Array.from({ length: 12 }, (_, index) => ({
   id: `t${index + 1}`,
   type: "expense" as const,
   amount: String((index + 1) * 10),
@@ -32,13 +32,13 @@ describe("FinanceScreen", () => {
     });
   });
 
-  it("shows dashboard-style amounts, hides add, and pages seven rows at a time", async () => {
+  it("shows dashboard-style amounts, hides add, and pages ten rows at a time", async () => {
     await render(<FinanceScreen />);
 
-    await waitFor(() => expect(screen.getByText("Item 10")).toBeTruthy());
-    expect(screen.getByText("$100")).toBeTruthy();
-    expect(screen.queryByText("-$100")).toBeNull();
-    expect(screen.queryByText("+$100")).toBeNull();
+    await waitFor(() => expect(screen.getByText("Item 12")).toBeTruthy());
+    expect(screen.getByText("$120")).toBeTruthy();
+    expect(screen.queryByText("-$120")).toBeNull();
+    expect(screen.queryByText("+$120")).toBeNull();
     expect(screen.queryByLabelText("Add")).toBeNull();
     expect(screen.queryByText("Add Transaction")).toBeNull();
     expect(screen.queryByLabelText("Back")).toBeNull();
@@ -46,17 +46,13 @@ describe("FinanceScreen", () => {
     await fireEvent.press(screen.getByLabelText("Filter"));
     expect(screen.getByText("Apply Filter")).toBeTruthy();
     expect(screen.getByText("Cancel")).toBeTruthy();
-    expect(screen.queryByText("Item 3")).toBeNull();
+    await fireEvent.press(screen.getByText("Cancel"));
+    expect(screen.getByText("1 to 10 of 12 transactions")).toBeTruthy();
+    expect(screen.queryByText("Item 2")).toBeNull();
 
-    fireEvent.scroll(screen.getByTestId("finance-scroll"), {
-      nativeEvent: {
-        contentOffset: { y: 600, x: 0 },
-        contentSize: { height: 1000, width: 320 },
-        layoutMeasurement: { height: 400, width: 320 },
-      },
-    });
-
-    await waitFor(() => expect(screen.getByText("Item 3")).toBeTruthy());
+    await fireEvent.press(screen.getByLabelText("Next"));
+    await waitFor(() => expect(screen.getByText("Item 2")).toBeTruthy());
     expect(screen.getByText("Item 1")).toBeTruthy();
+    expect(screen.getByText("11 to 12 of 12 transactions")).toBeTruthy();
   });
 });

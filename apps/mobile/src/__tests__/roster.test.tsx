@@ -108,6 +108,26 @@ describe("RosterListScreen", () => {
     expect(screen.getByText("Striker Nine")).toBeTruthy();
   });
 
+  it("pages ten roster players at a time with a summary", async () => {
+    const many = Array.from({ length: 11 }, (_, index) => ({
+      ...players[0],
+      id: `p${index + 1}`,
+      name: `Player ${String(index + 1).padStart(2, "0")}`,
+      shirtNumber: index + 1,
+    }));
+    jest.spyOn(api, "players").mockResolvedValue({ players: many });
+    await render(<RosterListScreen />);
+    await waitFor(() => expect(screen.getByText("Player 01")).toBeTruthy());
+    expect(screen.getByText("Player 10")).toBeTruthy();
+    expect(screen.queryByText("Player 11")).toBeNull();
+    expect(screen.getByText("1 to 10 of 11 players")).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText("Next"));
+    await waitFor(() => expect(screen.getByText("Player 11")).toBeTruthy());
+    expect(screen.queryByText("Player 01")).toBeNull();
+    expect(screen.getByText("11 to 11 of 11 players")).toBeTruthy();
+  });
+
   it("starts the add form empty, hides saves, and shows a name error", async () => {
     await render(<AddPlayerModal visible onClose={() => {}} />);
     expect(await screen.findByText("Player Name")).toBeTruthy();

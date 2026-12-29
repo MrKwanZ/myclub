@@ -201,6 +201,18 @@ export class ClubsService {
           })),
         });
       }
+      const inventory = body.inventory ?? [];
+      if (inventory.length > 0) {
+        await tx.inventoryItem.createMany({
+          data: inventory.map((row) => ({
+            clubId,
+            item: row.item,
+            type: row.type,
+            quantity: row.quantity,
+            notes: row.notes,
+          })),
+        });
+      }
 
       const [activePlayers, clubEvents] = await Promise.all([
         tx.player.findMany({
@@ -223,7 +235,14 @@ export class ClubsService {
           skipDuplicates: true,
         });
       }
-      return { imported: { players: players.length, transactions: transactions.length, events: events.length } };
+      return {
+        imported: {
+          players: players.length,
+          transactions: transactions.length,
+          events: events.length,
+          inventory: inventory.length,
+        },
+      };
     }, checksRoster ? { isolationLevel: Prisma.TransactionIsolationLevel.Serializable } : undefined).catch((error: unknown) => {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
         throw new ConflictException("The roster changed. Confirm again to review the current matches.");

@@ -22,7 +22,8 @@ import {
   notifyZod,
 } from "@/lib/notify";
 import { useSession } from "@/lib/session";
-import { usePagedRows } from "@/lib/usePagedRows";
+import { TablePagination } from "@/components/TablePagination";
+import { useTablePage } from "@/lib/useTablePage";
 import {
   formatUsdAccounting,
   formatUsdInteger,
@@ -51,7 +52,6 @@ import {
   Label,
   Modal,
   NumberField,
-  Spinner,
   Table,
   TextArea,
   TextField,
@@ -136,9 +136,10 @@ export default function FinancePage() {
   const [deleting, setDeleting] = useState<Transaction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [ready, setReady] = useState(false);
   const amountDraft = useRef(form.amount);
   const ordered = useMemo(() => queryFinanceRows(rows, filters, sort), [rows, filters, sort]);
-  const page = usePagedRows(ordered, 10);
+  const page = useTablePage(ordered);
   const filtering = financeFiltersActive(filters);
   const amounts = useMemo(() => rows.map((row) => Number(row.amount)).filter((amount) => Number.isFinite(amount)), [rows]);
   const flow = useMemo(() => {
@@ -167,9 +168,13 @@ export default function FinancePage() {
   useEffect(() => {
     if (session.status !== "in" || !managesClub(session.role)) return;
     let cancelled = false;
-    load().catch((err: unknown) => {
-      if (!cancelled) setError(err instanceof Error ? err.message : "Could not load finance.");
-    });
+    load()
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load finance.");
+      })
+      .finally(() => {
+        if (!cancelled) setReady(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -382,7 +387,7 @@ export default function FinancePage() {
       >
         <FinanceFilterButton amounts={amounts} filters={filters} onChange={setFilters} />
       </TableToolbar>
-      {!filtering && page.loading && page.rows.length === 0 ? (
+      {!filtering && !ready ? (
         <TableSkeleton columns={6} rows={6} label="Loading transactions" />
       ) : (
         <Table>
@@ -462,16 +467,18 @@ export default function FinancePage() {
                     </Table.Row>
                   ))
                 )}
-                {page.hasMore ? (
-                  <Table.LoadMore isLoading={page.loading} onLoadMore={page.loadMore}>
-                    <Table.LoadMoreContent>
-                      <Spinner size="sm" />
-                    </Table.LoadMoreContent>
-                  </Table.LoadMore>
-                ) : null}
               </Table.Body>
             </Table.Content>
           </Table.ScrollContainer>
+          <TablePagination
+            page={page.page}
+            totalPages={page.totalPages}
+            start={page.start}
+            end={page.end}
+            total={page.total}
+            noun="transactions"
+            onPageChange={page.setPage}
+          />
         </Table>
       )}
       <Modal.Backdrop isOpen={editor !== null} onOpenChange={(open) => { if (!open) setEditor(null); }}>

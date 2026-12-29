@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   clubImportSchema, csvImportBlocked, parseClubCsv, parseCsv, parsedImportValues, rosterImportRows,
-  type ClubImportPlayer, type EventWrite, type TransactionWrite,
+  type ClubImportPlayer, type EventWrite, type InventoryWrite, type TransactionWrite,
 } from "./index.ts";
 
 describe("parseCsv", () => {
@@ -137,5 +137,39 @@ describe("events csv", () => {
       "Name,Type,Date,Start,Location,Score For\nTuesday,training,2026-12-02,19:00,Cage,1\n",
     );
     assert.match(parsed.rows[0]?.errors.type ?? "", /does not have an opponent/);
+  });
+});
+
+describe("inventory csv", () => {
+  it("matches table attributes and header aliases", () => {
+    const parsed = parseClubCsv(
+      "inventory",
+      "Equipment,Category,Qty,Memo\nMatch Balls,ball,12,Size 5\n",
+    );
+    assert.equal(parsed.fileError, null);
+    assert.equal(parsed.columns.map((column) => column.label).join(","), "Item,Type,Quantity,Notes");
+    const [row] = parsedImportValues<InventoryWrite>(parsed);
+    assert.equal(row?.item, "Match Balls");
+    assert.equal(row?.type, "Ball");
+    assert.equal(row?.quantity, 12);
+    assert.equal(row?.notes, "Size 5");
+  });
+
+  it("blocks a row with a missing quantity or unknown type", () => {
+    const missing = parseClubCsv("inventory", "Item,Type,Quantity,Notes\nCones,Training,,\n");
+    assert.equal(missing.rows[0]?.errors.quantity, "Quantity is required.");
+    assert.equal(csvImportBlocked(missing), true);
+
+    const unknown = parseClubCsv("inventory", "Item,Type,Quantity\nFlags,Other,4\n");
+    assert.equal(unknown.rows[0]?.errors.type, "Type must be Ball, Jersey, Training, Photography, or Medical.");
+    assert.equal(csvImportBlocked(unknown), true);
+  });
+
+  it("accepts inventory items on the club import payload", () => {
+    const parsed = clubImportSchema.parse({
+      inventory: [{ item: "Home Kits", type: "Jersey", quantity: 22, notes: "Sizes S to XL" }],
+    });
+    assert.equal(parsed.inventory?.[0]?.item, "Home Kits");
+    assert.equal(parsed.inventory?.[0]?.notes, "Sizes S to XL");
   });
 });

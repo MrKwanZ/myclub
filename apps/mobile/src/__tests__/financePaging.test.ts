@@ -1,17 +1,18 @@
-import { initialTransactionCount, loadMoreTransactions, shouldLoadMoreTransactions } from "../screens/financePaging";
+import { tablePageSlice, tablePageSummary } from "@myclub/shared";
 
-describe("finance transaction paging", () => {
-  it("starts with the first 7 rows and then the next 7", () => {
-    expect(initialTransactionCount(10)).toBe(7);
-    expect(initialTransactionCount(3)).toBe(3);
-    expect(loadMoreTransactions(7, 10)).toBe(10);
-    expect(loadMoreTransactions(10, 10)).toBe(10);
-    expect(loadMoreTransactions(7, 20)).toBe(14);
-  });
+describe("finance table paging", () => {
+  const items = Array.from({ length: 12 }, (_, index) => `Item ${index + 1}`);
 
-  it("loads more only when the scroll position reaches the bottom", () => {
-    expect(shouldLoadMoreTransactions(360, 400, 800)).toBe(true);
-    expect(shouldLoadMoreTransactions(0, 400, 800)).toBe(false);
-    expect(shouldLoadMoreTransactions(0, 0, 800)).toBe(false);
+  it("shows ten transactions per page with a start-to-end summary", () => {
+    const first = tablePageSlice(items, 1);
+    expect(first.rows).toHaveLength(10);
+    expect(tablePageSummary(first.start, first.end, first.total, "transactions")).toBe(
+      "1 to 10 of 12 transactions",
+    );
+    const second = tablePageSlice(items, 2);
+    expect(second.rows).toEqual(["Item 11", "Item 12"]);
+    expect(tablePageSummary(second.start, second.end, second.total, "transactions")).toBe(
+      "11 to 12 of 12 transactions",
+    );
   });
 });

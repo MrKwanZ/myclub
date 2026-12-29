@@ -68,7 +68,7 @@ export default function DashboardPage() {
     };
   }, [session.status, session.token, session.clubId, session.role]);
 
-  const monthlyBalanceRows = useMemo(() => monthlyBalances(transactions), [transactions]);
+  const monthlyBalanceRows = useMemo(() => monthlyBalances(transactions, new Date()), [transactions]);
   const incomeExpenseTrend = useMemo(
     () => recentSixMonths(last12MonthsIncomeExpense(transactions).months),
     [transactions],
@@ -193,12 +193,9 @@ export default function DashboardPage() {
                   <li key={event.id} className="play-past-item">
                     <div className="play-past-meta">
                       <strong>{event.opponent || event.name || "Match"}</strong>
-                      <span className="muted">
-                        {event.date}
-                        {event.location ? ` · ${event.location}` : ""}
-                      </span>
+                      <span className="muted">{event.date}</span>
                     </div>
-                    <span className={scoreResultClass(event.result)}>
+                    <span className={["play-past-score", scoreResultClass(event.result)].filter(Boolean).join(" ")}>
                       {event.scoreFor}–{event.scoreAgainst}
                     </span>
                   </li>

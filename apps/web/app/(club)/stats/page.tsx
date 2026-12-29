@@ -5,7 +5,7 @@ import { DashboardSkeleton } from "@/components/PageSkeletons";
 import { YearResultsPieChart } from "@/components/charts/BarCharts";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import { dashboardGreeting, managesClub, type ClubStats } from "@myclub/shared";
+import { managesClub, type ClubStats } from "@myclub/shared";
 import { Card } from "@heroui/react";
 import { useEffect, useState } from "react";
 
@@ -36,7 +36,7 @@ export default function StatsPage() {
     <div className="dash">
       <div className="page-heading">
         <div className="page-title">
-          <h1 className="dash-greeting">{dashboardGreeting(session.user?.name ?? "")}</h1>
+          <h1 className="dash-greeting">Club Stats</h1>
         </div>
         <div className="page-actions">
           <NotificationCentre />
@@ -51,15 +51,14 @@ export default function StatsPage() {
           <section className="dash-section" aria-labelledby="stats-club-heading">
             <h2 id="stats-club-heading">Club Performance</h2>
             <div className="stats-metrics">
-              <MetricCard title="Matches played" value={String(data.matchesPlayed)} hint={`Finished matches in ${data.period}`} />
-              <MetricCard title="Win Ratio" value={`${data.winRatio}%`} hint="Wins divided by matches played" />
-              <MetricCard title="Goals Scored" value={String(data.goalsScored)} hint="Goals scored in finished matches" />
-              <MetricCard title="Goals Conceded" value={String(data.goalsConceded)} hint="Goals conceded in finished matches" />
+              <MetricCard title="Matches played" value={String(data.matchesPlayed)} />
+              <MetricCard title="Win Ratio" value={`${data.winRatio}%`} />
+              <MetricCard title="Goals Scored" value={String(data.goalsScored)} />
+              <MetricCard title="Goals Conceded" value={String(data.goalsConceded)} />
             </div>
             <Card className="stats-chart-card">
               <Card.Header>
-                <Card.Title>Match results</Card.Title>
-                <Card.Description>Wins, draws, and losses this year</Card.Description>
+                <Card.Title>Match results in {data.period}</Card.Title>
               </Card.Header>
               <Card.Content>
                 {data.matchesPlayed === 0 ? (
@@ -79,12 +78,10 @@ export default function StatsPage() {
               <MetricCard
                 title="Average scoring ratio"
                 value={String(data.averageScoringRatio)}
-                hint="Goals scored divided by matches played"
               />
               <MetricCard
                 title="Average conceded ratio"
                 value={String(data.averageConcededRatio)}
-                hint="Goals conceded divided by matches played"
               />
             </div>
           </section>
@@ -94,12 +91,11 @@ export default function StatsPage() {
   );
 }
 
-function MetricCard({ title, value, hint }: { title: string; value: string; hint: string }) {
+function MetricCard({ title, value }: { title: string; value: string }) {
   return (
     <Card>
       <Card.Header>
         <Card.Title>{title}</Card.Title>
-        <Card.Description>{hint}</Card.Description>
       </Card.Header>
       <Card.Content>
         <p className="dash-figure">{value}</p>

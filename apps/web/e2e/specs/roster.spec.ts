@@ -33,12 +33,13 @@ test.describe("Manager Roster & Player Account Linking", () => {
     );
 
     await page.goto("/roster");
-    await expect(page.getByRole("heading", { name: "Roster" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Roster", exact: true })).toBeVisible();
 
-    // Scroll to trigger Table.LoadMore pagination
-    await page.getByText("Seed Player 10").scrollIntoViewIfNeeded();
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.getByText("1 to 10 of 11 players")).toBeVisible();
+    await expect(page.getByText("Seed Player 11")).toHaveCount(0);
+    await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByText("Seed Player 11")).toBeVisible();
+    await expect(page.getByText("11 to 11 of 11 players")).toBeVisible();
 
     // Create a new player via modal
     await page.getByRole("button", { name: "Create Player", exact: true }).click();
@@ -50,6 +51,7 @@ test.describe("Manager Roster & Player Account Linking", () => {
     await dialog.getByLabel("Assists").fill("3");
     await dialog.getByRole("button", { name: "Create Player" }).click();
 
+    await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByText("Marco Striker")).toBeVisible();
 
     // Edit Marco to left -> verify future unanswered attendance dropped
@@ -80,13 +82,12 @@ test.describe("Manager Roster & Player Account Linking", () => {
 
     // Scroll & delete Seed Player 11 via player detail page
     await page.goto("/roster");
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.getByRole("button", { name: "Next", exact: true }).click();
     await page.getByRole("link", { name: "Seed Player 11" }).click();
     await page.getByRole("button", { name: "Player actions" }).click();
     await page.getByRole("menuitem", { name: "Delete" }).click();
     await page.getByRole("dialog").getByRole("button", { name: /Delete/i }).click();
     await expect(page).toHaveURL(/\/roster$/);
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(page.getByText("Seed Player 11")).toHaveCount(0);
     void upcomingTraining;
   });

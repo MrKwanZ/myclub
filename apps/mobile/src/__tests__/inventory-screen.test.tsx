@@ -28,11 +28,12 @@ describe("InventoryScreen", () => {
     jest.spyOn(api, "inventory").mockResolvedValue({ items });
   });
 
-  it("keeps search above the table, drops the count, and pages ten rows at a time", async () => {
+  it("keeps search above the table, drops the count, and pages ten items at a time", async () => {
     await render(<InventoryScreen />);
 
     expect(screen.getByText("Inventory")).toBeTruthy();
     expect(screen.queryByText(/^Inventory \(/)).toBeNull();
+    expect(screen.getByLabelText("Import")).toBeTruthy();
     expect(screen.getByLabelText("Search equipment…")).toBeTruthy();
 
     await waitFor(() => expect(screen.getByText("Item 1")).toBeTruthy());
@@ -59,17 +60,12 @@ describe("InventoryScreen", () => {
     };
     walk(screen.toJSON());
     expect(labels.indexOf("Search equipment…")).toBeLessThan(labels.indexOf("Item 1"));
+    expect(screen.getByText("1 to 10 of 15 items")).toBeTruthy();
 
-    fireEvent.scroll(screen.getByTestId("inventory-scroll"), {
-      nativeEvent: {
-        contentOffset: { y: 600, x: 0 },
-        contentSize: { height: 1000, width: 320 },
-        layoutMeasurement: { height: 400, width: 320 },
-      },
-    });
-
+    await fireEvent.press(screen.getByLabelText("Next"));
     await waitFor(() => expect(screen.getByText("Med Kit")).toBeTruthy());
-    expect(screen.getByText("Item 1")).toBeTruthy();
+    expect(screen.queryByText("Item 1")).toBeNull();
+    expect(screen.getByText("11 to 15 of 15 items")).toBeTruthy();
   });
 
   it("keeps filter and sort inside the sliders button until Apply Filter", async () => {

@@ -462,7 +462,9 @@ p { margin: 0; }
 .play-past-card { background: transparent; box-shadow: none; padding: 10px; }
 .play-past-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .play-past-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.play-past-meta { display: grid; gap: 2px; }
+.play-past-meta { display: grid; gap: 2px; min-width: 0; }
+.play-past-score { flex: none; min-width: 4.5rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.table-pagination { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; }
 .play-data-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .play-data-grid .wide { grid-column: 1 / -1; }
 .play-perf-row { display: flex; align-items: center; gap: 24px; height: 56px; }

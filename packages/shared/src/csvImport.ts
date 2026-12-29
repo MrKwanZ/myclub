@@ -62,7 +62,9 @@ export const rosterImportRowSchema = clubImportPlayerSchema.partial({
 });
 export type RosterImportRow = z.infer<typeof rosterImportRowSchema>;
 
-export type CsvImportKind = "roster" | "finance" | "events";
+export type CsvImportKind = "roster" | "finance" | "events" | "inventory";
+
+const inventoryTypes = ["Ball", "Jersey", "Training", "Photography", "Medical"] as const;
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date as YYYY-MM-DD.");
 const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time as HH:mm.");
@@ -129,6 +131,13 @@ const financeColumns: CsvImportColumn[] = [
   { key: "type", label: "Type" },
   { key: "item", label: "Item" },
   { key: "amount", label: "Amount" },
+  { key: "notes", label: "Notes" },
+];
+
+const inventoryColumns: CsvImportColumn[] = [
+  { key: "item", label: "Item" },
+  { key: "type", label: "Type" },
+  { key: "quantity", label: "Quantity" },
   { key: "notes", label: "Notes" },
 ];
 
@@ -248,6 +257,47 @@ const eventAliases: Record<string, string> = {
   note: "notes",
   remarks: "notes",
 };
+
+const inventoryAliases: Record<string, string> = {
+  item: "item",
+  name: "item",
+  equipment: "item",
+  "item name": "item",
+  type: "type",
+  category: "type",
+  kind: "type",
+  quantity: "quantity",
+  qty: "quantity",
+  count: "quantity",
+  notes: "notes",
+  note: "notes",
+  remarks: "notes",
+  memo: "notes",
+};
+
+const inventoryTypeAliases: Record<string, (typeof inventoryTypes)[number]> = {
+  ball: "Ball",
+  balls: "Ball",
+  jersey: "Jersey",
+  jerseys: "Jersey",
+  kit: "Jersey",
+  kits: "Jersey",
+  training: "Training",
+  photography: "Photography",
+  photo: "Photography",
+  medical: "Medical",
+};
+
+const inventoryRowSchema = z.object({
+  item: z.string().trim().min(1, "Item is required.").max(120, "Item is too long."),
+  type: z.enum(inventoryTypes, { errorMap: () => ({ message: "Type is required." }) }),
+  quantity: z
+    .number({ invalid_type_error: "Quantity is required." })
+    .int("Quantity must be a whole number.")
+    .min(0, "Quantity must be 0 or more.")
+    .max(999_999, "Quantity is too large."),
+  notes: z.string().trim().max(2000, "Notes are too long.").optional().default(""),
+});
 
 const statusAliases: Record<string, (typeof playerStatuses)[number]> = {
   active: "active",
@@ -374,12 +424,14 @@ export function parseCsv(text: string): string[][] {
 function columnsFor(kind: CsvImportKind) {
   if (kind === "roster") return rosterColumns;
   if (kind === "finance") return financeColumns;
+  if (kind === "inventory") return inventoryColumns;
   return eventColumns;
 }
 
 function aliasesFor(kind: CsvImportKind) {
   if (kind === "roster") return rosterAliases;
   if (kind === "finance") return financeAliases;
+  if (kind === "inventory") return inventoryAliases;
   return eventAliases;
 }
 
@@ -420,6 +472,7 @@ function parseRow(
   const rawCells = rawCellsFor(columns, fieldIndex, row);
   if (kind === "roster") return { rawCells, ...parseRosterRow(rawCells) };
   if (kind === "finance") return { rawCells, ...parseFinanceRow(rawCells) };
+  if (kind === "inventory") return { rawCells, ...parseInventoryRow(rawCells) };
   return { rawCells, ...parseEventRow(rawCells) };
 }
 
@@ -524,6 +577,39 @@ function parseScore(value: string): { score: number } | { empty: true } | { inva
   const score = Number(trimmed);
   if (score > 99) return { invalid: true };
   return { score };
+}
+
+function parseInventoryRow(cells: Record<string, string>): Pick<CsvImportRow, "parsed" | "errors"> {
+  const errors: Record<string, string> = {};
+  const typeText = (cells.type ?? "").trim();
+  const type = typeText ? inventoryTypeAliases[typeText.toLowerCase()] : undefined;
+  if (!type) {
+    errors.type = typeText
+      ? "Type must be Ball, Jersey, Training, Photography, or Medical."
+      : "Type is required.";
+  }
+
+  const quantityText = (cells.quantity ?? "").trim();
+  let quantity: number | undefined;
+  if (!quantityText) errors.quantity = "Quantity is required.";
+  else if (!/^\d+$/.test(quantityText)) errors.quantity = "Quantity must be a whole number.";
+  else quantity = Number(quantityText);
+
+  const result = inventoryRowSchema.safeParse({
+    item: cells.item ?? "",
+    type: type ?? "Ball",
+    quantity: quantity ?? 0,
+    notes: cells.notes ?? "",
+  });
+  if (!result.success) {
+    for (const [key, message] of Object.entries(issuesToErrors(result.error))) {
+      if (!errors[key]) errors[key] = message;
+    }
+  }
+  if (!type || quantity === undefined || !result.success || Object.keys(errors).length > 0) {
+    return { parsed: null, errors };
+  }
+  return { parsed: result.data, errors };
 }
 
 function parseEventRow(cells: Record<string, string>): Pick<CsvImportRow, "parsed" | "errors"> {

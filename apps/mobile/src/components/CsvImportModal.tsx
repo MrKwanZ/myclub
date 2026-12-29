@@ -6,6 +6,7 @@ import {
   type ClubImport,
   type CsvImportKind,
   type EventWrite,
+  type InventoryWrite,
   type ParsedClubCsv,
   type RosterImportMatch,
   type TransactionWrite,
@@ -24,6 +25,7 @@ const titles: Record<CsvImportKind, string> = {
   roster: "Import Roster CSV",
   finance: "Import Finance CSV",
   events: "Import Events CSV",
+  inventory: "Import Inventory CSV",
 };
 
 export function CsvImportModal({
@@ -83,6 +85,11 @@ export function CsvImportModal({
     if (kind === "finance") {
       return {
         transactions: parsedImportValues<TransactionWrite>(parsed),
+      };
+    }
+    if (kind === "inventory") {
+      return {
+        inventory: parsedImportValues<InventoryWrite>(parsed),
       };
     }
     return {
